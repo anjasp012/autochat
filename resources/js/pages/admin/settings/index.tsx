@@ -10,6 +10,7 @@ import {
     Edit,
     Eye,
     Globe,
+    GripVertical,
     Hash,
     HelpCircle,
     Home as HomeIcon,
@@ -247,8 +248,28 @@ export default function AdminSettings({ application }: Props) {
         updateChatSetting('chat_templates', current);
     };
 
+    const [draggedTemplateIndex, setDraggedTemplateIndex] = useState<number | null>(null);
+    const [dragOverTemplateIndex, setDragOverTemplateIndex] = useState<number | null>(null);
+    const [dragHandleIndex, setDragHandleIndex] = useState<number | null>(null);
+
     const handleResetTemplates = () => {
         updateChatSetting('chat_templates', DEFAULT_CHAT_TEMPLATES);
+    };
+
+    const handleReorderTemplates = (fromIndex: number, toIndex: number) => {
+        const current = [...(data.chat_settings.chat_templates || [])];
+        if (
+            fromIndex === toIndex ||
+            fromIndex < 0 ||
+            toIndex < 0 ||
+            fromIndex >= current.length ||
+            toIndex >= current.length
+        ) {
+            return;
+        }
+        const [moved] = current.splice(fromIndex, 1);
+        current.splice(toIndex, 0, moved);
+        updateChatSetting('chat_templates', current);
     };
 
     // Tab Aktif Pengaturan (Merapikan halaman agar tidak scroll ke bawah terlalu panjang)
@@ -1066,7 +1087,7 @@ export default function AdminSettings({ application }: Props) {
                                         </div>
                                     </div>
                                     <CardDescription className="text-xs">
-                                        Atur pilihan topik pada dropdown &quot;Pertanyaan yang bisa kami bantu&quot;, kata kunci pemicu, dan toggle apakah langsung dialihkan ke CS atau dijawab Bot AI menggunakan template yang ada.
+                                        Atur pilihan topik pada dropdown &quot;Pertanyaan yang bisa kami bantu&quot;, ubah urutan lewat drag &amp; drop atau nomor urut, atur kata kunci pemicu, dan toggle langsung dialihkan ke CS atau dijawab Bot AI.
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-3.5">
@@ -1085,17 +1106,76 @@ export default function AdminSettings({ application }: Props) {
                                     </div>
 
                                     <div className="space-y-3">
-                                        {(data.chat_settings.chat_templates || []).map((tpl: ChatTemplate, idx: number) => {
+                                        {(data.chat_settings.chat_templates || []).map((tpl: ChatTemplate, idx: number, allTemplates: ChatTemplate[]) => {
                                             const isDirectCs = tpl.route_to === 'cs';
+                                            const isDragging = draggedTemplateIndex === idx;
+                                            const isDragTarget = dragOverTemplateIndex === idx && draggedTemplateIndex !== idx;
                                             return (
                                             <div
                                                 key={tpl.id || idx}
-                                                className="p-3.5 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors space-y-2.5"
+                                                draggable={dragHandleIndex === idx}
+                                                onDragStart={(e) => {
+                                                    setDraggedTemplateIndex(idx);
+                                                    e.dataTransfer.effectAllowed = 'move';
+                                                    e.dataTransfer.setData('text/plain', String(idx));
+                                                }}
+                                                onDragOver={(e) => {
+                                                    if (draggedTemplateIndex === null) return;
+                                                    e.preventDefault();
+                                                    e.dataTransfer.dropEffect = 'move';
+                                                    if (dragOverTemplateIndex !== idx) {
+                                                        setDragOverTemplateIndex(idx);
+                                                    }
+                                                }}
+                                                onDragLeave={() => {
+                                                    if (dragOverTemplateIndex === idx) {
+                                                        setDragOverTemplateIndex(null);
+                                                    }
+                                                }}
+                                                onDrop={(e) => {
+                                                    e.preventDefault();
+                                                    if (draggedTemplateIndex !== null) {
+                                                        handleReorderTemplates(draggedTemplateIndex, idx);
+                                                    }
+                                                    setDraggedTemplateIndex(null);
+                                                    setDragOverTemplateIndex(null);
+                                                    setDragHandleIndex(null);
+                                                }}
+                                                onDragEnd={() => {
+                                                    setDraggedTemplateIndex(null);
+                                                    setDragOverTemplateIndex(null);
+                                                    setDragHandleIndex(null);
+                                                }}
+                                                className={`p-3.5 rounded-xl border transition-all space-y-2.5 ${
+                                                    isDragTarget
+                                                        ? 'border-amber-500 ring-2 ring-amber-500/30 bg-amber-500/5'
+                                                        : 'border-border/80 bg-muted/20 hover:bg-muted/30'
+                                                } ${isDragging ? 'opacity-50 scale-[0.99]' : ''}`}
                                             >
                                                 <div className="flex items-center gap-2">
-                                                    <span className="flex size-5 items-center justify-center rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-bold shrink-0">
-                                                        {idx + 1}
-                                                    </span>
+                                                    <div
+                                                        role="button"
+                                                        tabIndex={-1}
+                                                        onMouseDown={() => setDragHandleIndex(idx)}
+                                                        onMouseUp={() => setDragHandleIndex(null)}
+                                                        className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-grab active:cursor-grabbing shrink-0 select-none"
+                                                        title="Tahan & geser (Drag & Drop) untuk atur urutan"
+                                                    >
+                                                        <GripVertical className="size-4" />
+                                                    </div>
+                                                    <select
+                                                        value={idx}
+                                                        onChange={(e) => handleReorderTemplates(idx, Number(e.target.value))}
+                                                        aria-label={`Urutan topik ${idx + 1}`}
+                                                        title="Pilih nomor urutan tampil di dropdown"
+                                                        className="h-7 px-1.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[11px] font-bold shrink-0 cursor-pointer"
+                                                    >
+                                                        {allTemplates.map((_, orderIdx) => (
+                                                            <option key={orderIdx} value={orderIdx} className="bg-background text-foreground">
+                                                                #{orderIdx + 1}
+                                                            </option>
+                                                        ))}
+                                                    </select>
                                                     <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
                                                         <div>
                                                             <Input
