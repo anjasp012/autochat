@@ -104,6 +104,19 @@
             opacity: 1;
             transform: translateY(0) scale(1);
         }
+        @keyframes autochat-wiggle {
+            0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+            15% { transform: translate3d(-7px, -3px, 0) rotate(-1.6deg) scale(1.015); }
+            30% { transform: translate3d(7px, 0, 0) rotate(1.6deg) scale(1.015); }
+            45% { transform: translate3d(-5px, -2px, 0) rotate(-1.1deg) scale(1.01); }
+            60% { transform: translate3d(5px, 0, 0) rotate(1.1deg) scale(1.01); }
+            75% { transform: translate3d(-3px, 0, 0) rotate(-0.6deg) scale(1.005); }
+            90% { transform: translate3d(2px, 0, 0) rotate(0.4deg) scale(1); }
+            100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+        }
+        #autochat-widget-frame-container.autochat-nudge {
+            animation: autochat-wiggle 0.8s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
         #autochat-widget-iframe {
             width: 100%;
             height: 100%;
@@ -164,7 +177,7 @@
     var isOpen = false;
     var hasUserInteracted = false;
 
-    function openChat() {
+    function openChat(shouldWiggle) {
         if (isOpen) {
             return;
         }
@@ -179,6 +192,7 @@
             frameContainer.appendChild(iframe);
         }
 
+        frameContainer.classList.remove('autochat-nudge');
         frameContainer.style.display = 'block';
         void frameContainer.offsetHeight;
         frameContainer.classList.add('autochat-open');
@@ -186,6 +200,21 @@
         frameContainer.style.transform = 'translateY(0) scale(1)';
         btn.innerHTML = closeIcon;
         btn.setAttribute('aria-label', 'Tutup Chat AutoChat');
+
+        if (shouldWiggle) {
+            setTimeout(function () {
+                if (!isOpen) {
+                    return;
+                }
+                frameContainer.style.transform = '';
+                frameContainer.classList.remove('autochat-nudge');
+                void frameContainer.offsetWidth;
+                frameContainer.classList.add('autochat-nudge');
+                setTimeout(function () {
+                    frameContainer.classList.remove('autochat-nudge');
+                }, 850);
+            }, 280);
+        }
     }
 
     function closeChat() {
@@ -194,6 +223,7 @@
         }
 
         isOpen = false;
+        frameContainer.classList.remove('autochat-nudge');
         frameContainer.classList.remove('autochat-open');
         frameContainer.style.opacity = '0';
         frameContainer.style.transform = 'translateY(16px) scale(0.97)';
@@ -211,14 +241,14 @@
         if (isOpen) {
             closeChat();
         } else {
-            openChat();
+            openChat(false);
         }
     }
 
     btn.addEventListener('click', toggleChat);
 
     window.AutoChatWidget = {
-        open: openChat,
+        open: function () { openChat(true); },
         close: closeChat,
         toggle: toggleChat,
     };
@@ -240,7 +270,7 @@
         if (autoOpenAttr !== 'false') {
             setTimeout(function () {
                 if (!hasUserInteracted && !isOpen) {
-                    openChat();
+                    openChat(true);
                 }
             }, autoOpenDelay);
         }

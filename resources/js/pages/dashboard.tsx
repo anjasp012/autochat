@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import {
     AlertCircle,
-    ArrowRight,
     Bot,
     Clock,
     CreditCard,
@@ -18,7 +17,6 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { WidgetScriptDialog } from '@/components/widget-script-dialog';
 import { dashboard } from '@/routes';
 
 interface ChartPoint {
@@ -108,8 +106,6 @@ export default function Dashboard({
     const chartMax = Math.ceil(rawMax / 50) * 50 || 100;
     const yTicks = [chartMax, Math.round((chartMax * 2) / 3), Math.round(chartMax / 3), 0];
 
-    const appId = activeApp?.app_id || 'customer-support';
-
     const cleanEscalationMessage = (text: string) => {
         if (!text) return '';
         return text
@@ -136,8 +132,8 @@ export default function Dashboard({
             <Head title="Livechat Analytics & Dashboard" />
 
             <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-4 sm:p-6 bg-background">
-                {/* TOP HEADER & ACTIONS */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-border/60">
+                {/* TOP HEADER */}
+                <div className="pb-3 border-b border-border/60">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2.5">
                             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
@@ -151,18 +147,6 @@ export default function Dashboard({
                         <p className="text-xs text-muted-foreground">
                             Pemantauan aktivitas pengunjung, antrean chat operator, dan analitik performa asisten AI secara real-time.
                         </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                        <Button asChild size="sm" className="h-9 px-3.5 rounded-xl font-bold text-xs bg-amber-500 hover:bg-amber-600 text-neutral-950 cursor-pointer shadow-xs gap-1.5">
-                            <Link href="/conversations">
-                                <MessageSquare className="size-3.5" />
-                                <span>Buka Live Chat</span>
-                                <ArrowRight className="size-3" />
-                            </Link>
-                        </Button>
-
-                        <WidgetScriptDialog appId={appId} appName={activeApp?.name} />
                     </div>
                 </div>
 
