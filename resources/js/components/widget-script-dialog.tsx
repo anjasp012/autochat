@@ -21,7 +21,7 @@ export function WidgetScriptDialog({ appId = 'customer-support', appName = 'Chat
     const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8000';
     const scriptCode = `<!-- AutoChat Widget - ${appName} -->
 <script 
-    src="${origin}/widget.js" 
+    src="${origin}/widget.js?v=20261128c" 
     data-app="${appId}" 
     async>
 </script>`;

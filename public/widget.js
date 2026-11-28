@@ -128,7 +128,7 @@
             }
         }
     `;
-    document.head.appendChild(style);
+    (document.head || document.documentElement).appendChild(style);
 
     // Root wrapper
     var root = document.createElement('div');
@@ -180,11 +180,10 @@
         }
 
         frameContainer.style.display = 'block';
-        setTimeout(function () {
-            if (isOpen) {
-                frameContainer.classList.add('autochat-open');
-            }
-        }, 10);
+        void frameContainer.offsetHeight;
+        frameContainer.classList.add('autochat-open');
+        frameContainer.style.opacity = '1';
+        frameContainer.style.transform = 'translateY(0) scale(1)';
         btn.innerHTML = closeIcon;
         btn.setAttribute('aria-label', 'Tutup Chat AutoChat');
     }
@@ -196,6 +195,8 @@
 
         isOpen = false;
         frameContainer.classList.remove('autochat-open');
+        frameContainer.style.opacity = '0';
+        frameContainer.style.transform = 'translateY(16px) scale(0.97)';
         btn.innerHTML = chatIcon;
         btn.setAttribute('aria-label', 'Buka Chat AutoChat');
         setTimeout(function () {
@@ -216,8 +217,14 @@
 
     btn.addEventListener('click', toggleChat);
 
+    window.AutoChatWidget = {
+        open: openChat,
+        close: closeChat,
+        toggle: toggleChat,
+    };
+
     function mountWidget() {
-        if (document.getElementById('autochat-widget-root')) {
+        if (!document.body || document.getElementById('autochat-widget-root')) {
             return;
         }
 
@@ -244,4 +251,10 @@
     } else {
         document.addEventListener('DOMContentLoaded', mountWidget, { once: true });
     }
+
+    window.addEventListener('load', function () {
+        if (!document.getElementById('autochat-widget-root')) {
+            mountWidget();
+        }
+    });
 })();
