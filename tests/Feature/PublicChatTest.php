@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Application;
+use App\Models\BotEscalation;
 use App\Models\Conversation;
 use App\Models\Message;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -396,5 +397,192 @@ test('expired conversation marks ended reason as timeout on session check', func
     $this->assertDatabaseHas('messages', [
         'conversation_id' => $conversation->id,
         'role' => 'system',
+    ]);
+});
+
+test('initial form topic toggled to cs redirects directly to admin without calling llm', function () {
+    Http::preventStrayRequests();
+
+    $this->chatbot->update([
+        'chat_settings' => [
+            'chat_templates' => [
+                [
+                    'id' => 'tpl-bonus',
+                    'topic' => 'Klaim Bonus & Promo',
+                    'bot_reply' => 'Halo bosku, ada yang bisa dibantu soal bonus?',
+                    'trigger_keywords' => 'bonus, promo',
+                    'show_in_select' => true,
+                    'form_type' => 'none',
+                    'route_to' => 'cs',
+                ],
+            ],
+        ],
+    ]);
+
+    $uuid = (string) Str::uuid();
+
+    $response = $this->postJson("/chat/{$this->chatbot->app_id}/send", [
+        'uuid' => $uuid,
+        'message' => 'Halo CS, User ID saya: bos88. Saya ingin bantuan terkait: Klaim Bonus & Promo.',
+        'is_initial_form' => true,
+        'user_id' => 'bos88',
+        'topic' => 'Klaim Bonus & Promo',
+    ]);
+
+    $response->assertOk()
+        ->assertJson([
+            'conversation_uuid' => $uuid,
+            'is_waiting_admin' => true,
+        ]);
+
+    expect($response->json('assistant_message.content'))->toContain('Klaim Bonus & Promo');
+    expect($response->json('assistant_message.content'))->toContain('Admin Customer Service');
+
+    $conv = Conversation::where('uuid', $uuid)->firstOrFail();
+    expect($conv->is_waiting_admin)->toBeTrue();
+
+    $this->assertDatabaseHas('bot_escalations', [
+        'conversation_id' => $conv->id,
+        'title' => 'Topik Chat: Klaim Bonus & Promo',
+        'user_identifier' => 'bos88',
+    ]);
+});
+
+test('initial form topic toggled to ai replies with existing template', function () {
+    Http::preventStrayRequests();
+
+    $this->chatbot->update([
+        'chat_settings' => [
+            'chat_templates' => [
+                [
+                    'id' => 'tpl-bonus',
+                    'topic' => 'Klaim Bonus & Promo',
+                    'bot_reply' => 'Halo {user_id}, ini template AI resmi dari {app_name}.',
+                    'trigger_keywords' => 'bonus, promo',
+                    'show_in_select' => true,
+                    'form_type' => 'none',
+                    'route_to' => 'ai',
+                ],
+            ],
+        ],
+    ]);
+
+    $uuid = (string) Str::uuid();
+
+    $response = $this->postJson("/chat/{$this->chatbot->app_id}/send", [
+        'uuid' => $uuid,
+        'message' => 'Halo CS, User ID saya: member99. Saya ingin bantuan terkait: Klaim Bonus & Promo.',
+        'is_initial_form' => true,
+        'user_id' => 'member99',
+        'topic' => 'Klaim Bonus & Promo',
+    ]);
+
+    $response->assertOk()
+        ->assertJson([
+            'conversation_uuid' => $uuid,
+            'is_waiting_admin' => false,
+            'assistant_message' => [
+                'content' => 'Halo member99, ini template AI resmi dari Support Assistant.',
+            ],
+        ]);
+
+    expect(BotEscalation::count())->toBe(0);
+});
+
+test('manual message matching cs topic keyword escalates directly to admin', function () {
+    Http::preventStrayRequests();
+
+    $this->chatbot->update([
+        'chat_settings' => [
+            'chat_templates' => [
+                [
+                    'id' => 'tpl-wd',
+                    'topic' => 'Withdraw',
+                    'bot_reply' => 'Isi form wd dulu.',
+                    'trigger_keywords' => 'withdraw, wd, tarik dana',
+                    'show_in_select' => true,
+                    'form_type' => 'withdraw_status',
+                    'route_to' => 'cs',
+                ],
+            ],
+        ],
+    ]);
+
+    $uuid = (string) Str::uuid();
+
+    $response = $this->postJson("/chat/{$this->chatbot->app_id}/send", [
+        'uuid' => $uuid,
+        'message' => 'min wd saya dari tadi pagi belum cair nih',
+    ]);
+
+    $response->assertOk()
+        ->assertJson([
+            'conversation_uuid' => $uuid,
+            'is_waiting_admin' => true,
+        ]);
+
+    $conv = Conversation::where('uuid', $uuid)->firstOrFail();
+    expect($conv->is_waiting_admin)->toBeTrue();
+    $this->assertDatabaseHas('bot_escalations', [
+        'conversation_id' => $conv->id,
+        'type' => 'withdraw_check',
+        'title' => 'Topik Chat: Withdraw',
+    ]);
+});
+
+test('manual message matching cs topic context semantically via llm escalates to cs without leaking marker', function () {
+    $this->chatbot->update([
+        'chat_settings' => [
+            'chat_templates' => [
+                [
+                    'id' => 'tpl-login',
+                    'topic' => 'Kendala Login & Akun',
+                    'bot_reply' => 'Jelaskan kendala loginnya.',
+                    'trigger_keywords' => 'login, password',
+                    'show_in_select' => true,
+                    'form_type' => 'none',
+                    'route_to' => 'cs',
+                ],
+            ],
+        ],
+    ]);
+
+    $interceptedSystem = '';
+    Http::fake([
+        '*chat/completions' => function ($request) use (&$interceptedSystem) {
+            $msgs = $request->data()['messages'] ?? [];
+            $system = collect($msgs)->firstWhere('role', 'system');
+            $interceptedSystem = $system['content'] ?? '';
+
+            return Http::response([
+                'choices' => [
+                    ['message' => ['role' => 'assistant', 'content' => '[ESCALATE_TOPIC:Kendala Login & Akun]']],
+                ],
+            ], 200);
+        },
+    ]);
+
+    $uuid = (string) Str::uuid();
+
+    $response = $this->postJson("/chat/{$this->chatbot->app_id}/send", [
+        'uuid' => $uuid,
+        'message' => 'mas id saya kok gabisa masuk website ya',
+    ]);
+
+    $response->assertOk()
+        ->assertJson([
+            'conversation_uuid' => $uuid,
+            'is_waiting_admin' => true,
+        ]);
+
+    expect($interceptedSystem)->toContain('ATURAN PENGALIHAN KE CS / ADMIN');
+    expect($interceptedSystem)->toContain('Kendala Login & Akun');
+    expect($response->json('assistant_message.content'))->not->toContain('ESCALATE_TOPIC');
+    expect($response->json('assistant_message.content'))->toContain('Kendala Login & Akun');
+
+    $conv = Conversation::where('uuid', $uuid)->firstOrFail();
+    $this->assertDatabaseHas('bot_escalations', [
+        'conversation_id' => $conv->id,
+        'title' => 'Topik Chat: Kendala Login & Akun',
     ]);
 });

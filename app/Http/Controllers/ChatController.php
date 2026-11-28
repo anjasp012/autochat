@@ -296,212 +296,71 @@ class ChatController extends Controller
                 $username = trim((string) $request->input('user_id'));
             }
 
-            $conversation->update([
-                'is_waiting_admin' => true,
-                'last_activity_at' => now(),
-            ]);
-
-            $escalation = BotEscalation::create([
-                'application_id' => $application->id,
-                'conversation_id' => $conversation->id,
-                'user_identifier' => $username ?: ($conversation->uuid),
-                'type' => $type,
-                'title' => $isWithdraw ? "Pengecekan Withdraw ({$username})" : "Pengecekan Deposit ({$username})",
-                'message' => $userText,
-                'is_read' => false,
-                'is_resolved' => false,
-            ]);
-
-            BotEscalationCreated::safeDispatch($escalation);
-
             $replyText = $username !== ''
                 ? "Baik Bosku, data pengecekan {$transTitle} atas nama username **{$username}** telah kami terima. Percakapan ini sedang kami alihkan ke Admin Customer Service kami untuk pengecekan mutasi rekening & saldo. Mohon ditunggu sebentar ya Bosku 🙏"
                 : "Baik Bosku, data pengecekan {$transTitle} telah kami terima. Percakapan ini sedang kami alihkan ke Admin Customer Service kami untuk pengecekan mutasi rekening & saldo. Mohon ditunggu sebentar ya Bosku 🙏";
 
-            $assistantMessage = Message::create([
-                'conversation_id' => $conversation->id,
-                'role' => 'assistant',
-                'content' => $replyText,
-                'tokens_used' => 0,
-            ]);
-
-            MessageSent::safeDispatch($assistantMessage);
-
-            return response()->json([
-                'conversation_uuid' => $conversation->uuid,
-                'is_waiting_admin' => true,
-                'user_message' => [
-                    'id' => (string) $userMessage->id,
-                    'role' => 'user',
-                    'content' => $userMessage->content,
-                    'media_url' => $userMessage->media_url,
-                    'media_type' => $userMessage->media_type,
-                    'created_at' => $userMessage->created_at?->format('H:i') ?? '',
-                ],
-                'assistant_message' => [
-                    'id' => (string) $assistantMessage->id,
-                    'role' => 'assistant',
-                    'content' => $assistantMessage->content,
-                    'media_url' => $assistantMessage->media_url,
-                    'media_type' => $assistantMessage->media_type,
-                    'created_at' => $assistantMessage->created_at?->format('H:i') ?? '',
-                ],
-            ]);
+            return $this->escalateConversationToCs(
+                application: $application,
+                conversation: $conversation,
+                userMessage: $userMessage,
+                escalationType: $type,
+                title: $isWithdraw ? "Pengecekan Withdraw ({$username})" : "Pengecekan Deposit ({$username})",
+                replyText: $replyText,
+                userIdentifier: $username ?: $conversation->uuid,
+            );
         }
 
         // Cek jika pengguna eksplisit meminta dihubungkan langsung ke admin/CS manusia
         $isHumanCsRequest = (bool) preg_match('/\b(bicara\s+(dengan|sama)\s+admin|hubungkan\s+ke\s+admin|sambungkan\s+ke\s+admin|minta\s+admin\s+manusia|mau\s+cs\s+manusia|panggil\s+admin\s+manusia|ngomong\s+sama\s+admin|chat\s+dengan\s+manusia)\b/i', $userText);
         if ($isHumanCsRequest) {
-            $conversation->update([
-                'is_waiting_admin' => true,
-                'last_activity_at' => now(),
-            ]);
-
-            $escalation = BotEscalation::create([
-                'application_id' => $application->id,
-                'conversation_id' => $conversation->id,
-                'user_identifier' => (string) ($request->input('user_id') ?: $conversation->uuid),
-                'type' => 'human_cs_request',
-                'title' => 'Permintaan Chat CS / Admin',
-                'message' => $userText,
-                'is_read' => false,
-                'is_resolved' => false,
-            ]);
-
-            BotEscalationCreated::safeDispatch($escalation);
-
-            $assistantMessage = Message::create([
-                'conversation_id' => $conversation->id,
-                'role' => 'assistant',
-                'content' => 'Baik Bosku, percakapan Anda sedang kami hubungkan ke Admin Customer Service kami. Mohon ditunggu sebentar ya Bosku 🙏',
-                'tokens_used' => 0,
-            ]);
-
-            MessageSent::safeDispatch($assistantMessage);
-
-            return response()->json([
-                'conversation_uuid' => $conversation->uuid,
-                'is_waiting_admin' => true,
-                'user_message' => [
-                    'id' => (string) $userMessage->id,
-                    'role' => 'user',
-                    'content' => $userMessage->content,
-                    'media_url' => $userMessage->media_url,
-                    'media_type' => $userMessage->media_type,
-                    'created_at' => $userMessage->created_at?->format('H:i') ?? '',
-                ],
-                'assistant_message' => [
-                    'id' => (string) $assistantMessage->id,
-                    'role' => 'assistant',
-                    'content' => $assistantMessage->content,
-                    'media_url' => $assistantMessage->media_url,
-                    'media_type' => $assistantMessage->media_type,
-                    'created_at' => $assistantMessage->created_at?->format('H:i') ?? '',
-                ],
-            ]);
+            return $this->escalateConversationToCs(
+                application: $application,
+                conversation: $conversation,
+                userMessage: $userMessage,
+                escalationType: 'human_cs_request',
+                title: 'Permintaan Chat CS / Admin',
+                replyText: 'Baik Bosku, percakapan Anda sedang kami hubungkan ke Admin Customer Service kami. Mohon ditunggu sebentar ya Bosku 🙏',
+                userIdentifier: (string) ($request->input('user_id') ?: ($conversation->user_identifier ?: $conversation->uuid)),
+            );
         }
 
-        // Jika pesan berasal dari pengiriman formulir awal, kirim balasan template dari CMS (bukan AI)
+        $chatSettings = is_array($application->chat_settings) ? $application->chat_settings : [];
+        $chatTemplates = $this->getApplicationChatTemplates($application);
+
+        // Jika pesan berasal dari pengiriman formulir awal, arahkan ke CS atau kirim template sesuai setting topik
         if ($request->boolean('is_initial_form')) {
-            $nowHour = (int) now()->timezone('Asia/Jakarta')->format('H');
-            $timeGreeting = match (true) {
-                $nowHour >= 5 && $nowHour < 11 => 'Selamat Pagi',
-                $nowHour >= 11 && $nowHour < 15 => 'Selamat Siang',
-                $nowHour >= 15 && $nowHour < 18 => 'Selamat Sore',
-                default => 'Selamat Malam',
-            };
-
             $topicRaw = (string) $request->input('topic', 'Lainnya');
-            $topicFormatted = match (strtolower(trim($topicRaw))) {
-                'deposit & withdraw', 'deposit', 'withdraw' => 'depositnya',
-                'klaim bonus & promo', 'klaim bonus', 'promo' => 'klaim bonusnya',
-                'kendala login & password', 'login', 'password', 'kendala login & akun' => 'kendala loginnya',
-                'prediksi & pasaran togel', 'togel' => 'prediksi togelnya',
-                'bocoran slot gacor', 'slot' => 'bocoran slotnya',
-                'lainnya' => 'pertanyaan bosku',
-                default => strtolower(trim($topicRaw)),
-            };
+            $userIdInput = (string) $request->input('user_id', '');
+            $matchedTemplate = $this->findTemplateByTopic($chatTemplates, $topicRaw);
 
-            $chatSettings = $application->chat_settings ?? [];
-            $chatTemplates = (isset($chatSettings['chat_templates']) && is_array($chatSettings['chat_templates']) && count($chatSettings['chat_templates']) > 0)
-                ? $chatSettings['chat_templates']
-                : [
-                    [
-                        'id' => 'tpl-1',
-                        'topic' => 'Deposit',
-                        'bot_reply' => 'Silakan isi data di form yang muncul ya Bosku, biar saya cek status depositnya.',
-                        'form_type' => 'deposit_status',
-                    ],
-                    [
-                        'id' => 'tpl-2',
-                        'topic' => 'Withdraw',
-                        'bot_reply' => 'Silakan isi data di form yang muncul ya Bosku, biar saya cek status withdraw-nya.',
-                        'form_type' => 'withdraw_status',
-                    ],
-                    [
-                        'id' => 'tpl-3',
-                        'topic' => 'Klaim Bonus & Promo',
-                        'bot_reply' => 'Hallo bosku 👋 {waktu}, ada yang bisa dibantu terkait klaim bonus atau promonya, Bosku?',
-                        'form_type' => 'none',
-                    ],
-                    [
-                        'id' => 'tpl-4',
-                        'topic' => 'Kendala Login & Akun',
-                        'bot_reply' => 'Hallo bosku 👋 {waktu}, ada kendala saat login atau lupa password akunnya, Bosku? Mohon infokan kendalanya ya.',
-                        'form_type' => 'none',
-                    ],
-                    [
-                        'id' => 'tpl-5',
-                        'topic' => 'Prediksi & Pasaran Togel',
-                        'bot_reply' => 'Hallo bosku 👋 {waktu}, ingin info prediksi pasaran togel apa hari ini, Bosku?',
-                        'form_type' => 'none',
-                    ],
-                    [
-                        'id' => 'tpl-6',
-                        'topic' => 'Bocoran Slot Gacor',
-                        'bot_reply' => 'Hallo bosku 👋 {waktu}, sedang mencari bocoran slot gacor provider apa hari ini, Bosku?',
-                        'form_type' => 'none',
-                    ],
-                    [
-                        'id' => 'tpl-7',
-                        'topic' => 'Lainnya',
-                        'bot_reply' => 'Hallo bosku 👋 {waktu}, ada yang bisa kami bantu hari ini, Bosku?',
-                        'form_type' => 'none',
-                    ],
-                ];
+            if ($matchedTemplate && ($matchedTemplate['route_to'] ?? 'ai') === 'cs') {
+                $topicTitle = trim((string) ($matchedTemplate['topic'] ?? $topicRaw)) ?: $topicRaw;
 
-            $matchedTemplate = null;
-            foreach ($chatTemplates as $tpl) {
-                if (strtolower(trim($tpl['topic'] ?? '')) === strtolower(trim($topicRaw))) {
-                    $matchedTemplate = $tpl;
-                    break;
-                }
+                return $this->escalateConversationToCs(
+                    application: $application,
+                    conversation: $conversation,
+                    userMessage: $userMessage,
+                    escalationType: $this->resolveTopicEscalationType($topicTitle),
+                    title: "Topik Chat: {$topicTitle}",
+                    replyText: $this->buildTopicCsRedirectMessage($topicTitle),
+                    userIdentifier: $userIdInput !== '' ? $userIdInput : ($conversation->user_identifier ?: $conversation->uuid),
+                );
             }
 
             if ($matchedTemplate) {
-                $replyRaw = $matchedTemplate['bot_reply'] ?? '';
-                $formType = $matchedTemplate['form_type'] ?? 'none';
-
-                if ($formType === 'deposit_status' && ! str_contains($replyRaw, '[FORM:deposit_status]')) {
-                    $replyRaw = "[FORM:deposit_status]\n".$replyRaw;
-                } elseif ($formType === 'withdraw_status' && ! str_contains($replyRaw, '[FORM:withdraw_status]')) {
-                    $replyRaw = "[FORM:withdraw_status]\n".$replyRaw;
-                }
-
-                $replyText = str_replace(
-                    ['{waktu}', '{topik}', '{user_id}', '{app_name}'],
-                    [$timeGreeting, $topicRaw, (string) $request->input('user_id', ''), $application->name],
-                    $replyRaw
-                );
+                $replyText = $this->formatChatTemplateReply($application, $matchedTemplate, $topicRaw, $userIdInput);
             } else {
+                $topicFormatted = $this->formatFallbackTopicLabel($topicRaw);
+                $timeGreeting = $this->getTimeGreetingWib();
                 $customTemplate = $chatSettings['first_reply_template'] ?? null;
-                $isDeposit = in_array(strtolower(trim($topicRaw)), ['deposit & withdraw', 'deposit', 'withdraw']);
-                $isWithdraw = in_array(strtolower(trim($topicRaw)), ['withdraw', 'penarikan']);
+                $isDeposit = in_array(strtolower(trim($topicRaw)), ['deposit & withdraw', 'deposit', 'withdraw'], true);
+                $isWithdraw = in_array(strtolower(trim($topicRaw)), ['withdraw', 'penarikan'], true);
 
                 if ($customTemplate) {
                     $replyText = str_replace(
                         ['{waktu}', '{topik}', '{user_id}', '{app_name}'],
-                        [$timeGreeting, $topicFormatted, (string) $request->input('user_id', ''), $application->name],
+                        [$timeGreeting, $topicFormatted, $userIdInput, $application->name],
                         $customTemplate
                     );
                 } elseif ($isDeposit) {
@@ -524,22 +383,9 @@ class ChatController extends Controller
 
             return response()->json([
                 'conversation_uuid' => $conversation->uuid,
-                'user_message' => [
-                    'id' => (string) $userMessage->id,
-                    'role' => 'user',
-                    'content' => $userMessage->content,
-                    'media_url' => $userMessage->media_url,
-                    'media_type' => $userMessage->media_type,
-                    'created_at' => $userMessage->created_at?->format('H:i') ?? '',
-                ],
-                'assistant_message' => [
-                    'id' => (string) $assistantMessage->id,
-                    'role' => 'assistant',
-                    'content' => $assistantMessage->content,
-                    'media_url' => $assistantMessage->media_url,
-                    'media_type' => $assistantMessage->media_type,
-                    'created_at' => $assistantMessage->created_at?->format('H:i') ?? '',
-                ],
+                'is_waiting_admin' => false,
+                'user_message' => $this->formatMessagePayload($userMessage),
+                'assistant_message' => $this->formatMessagePayload($assistantMessage),
             ]);
         }
 
@@ -550,16 +396,44 @@ class ChatController extends Controller
             return response()->json([
                 'conversation_uuid' => $conversation->uuid,
                 'is_taken_over' => true,
-                'user_message' => [
-                    'id' => (string) $userMessage->id,
-                    'role' => 'user',
-                    'content' => $userMessage->content,
-                    'media_url' => $userMessage->media_url,
-                    'media_type' => $userMessage->media_type,
-                    'created_at' => $userMessage->created_at?->format('H:i') ?? '',
-                ],
+                'user_message' => $this->formatMessagePayload($userMessage),
                 'assistant_message' => null,
             ]);
+        }
+
+        // If conversation is already waiting for CS/admin response, avoid letting AI reply:
+        if ($conversation->is_waiting_admin) {
+            $conversation->update(['last_activity_at' => now()]);
+
+            return response()->json([
+                'conversation_uuid' => $conversation->uuid,
+                'is_waiting_admin' => true,
+                'user_message' => $this->formatMessagePayload($userMessage),
+                'assistant_message' => null,
+            ]);
+        }
+
+        // Cek apakah pesan manual pengunjung cocok kata kunci topik yang diatur langsung ke CS
+        $csTemplates = array_values(array_filter(
+            $chatTemplates,
+            fn (array $tpl): bool => ($tpl['route_to'] ?? 'ai') === 'cs' && trim((string) ($tpl['topic'] ?? '')) !== ''
+        ));
+
+        if (! empty($csTemplates)) {
+            $matchedCsTemplate = $this->findMatchingCsTemplateByKeywords($csTemplates, $userText);
+            if ($matchedCsTemplate) {
+                $topicTitle = trim((string) ($matchedCsTemplate['topic'] ?? 'Layanan CS'));
+
+                return $this->escalateConversationToCs(
+                    application: $application,
+                    conversation: $conversation,
+                    userMessage: $userMessage,
+                    escalationType: $this->resolveTopicEscalationType($topicTitle),
+                    title: "Topik Chat: {$topicTitle}",
+                    replyText: $this->buildTopicCsRedirectMessage($topicTitle),
+                    userIdentifier: (string) ($conversation->user_identifier ?: $conversation->uuid),
+                );
+            }
         }
 
         // Load recent conversation history (last 20 messages in chronological order, including admin responses)
@@ -608,6 +482,23 @@ class ChatController extends Controller
         if (! empty($contextItems)) {
             $userContextBlock = "INFORMASI PENGGUNA:\n".implode("\n", $contextItems)."\n\n";
             $systemPrompt = $userContextBlock.$systemPrompt;
+        }
+
+        // Tambahkan deteksi konteks topik wajib CS hanya jika ada topik yang diatur langsung ke CS
+        if (! empty($csTemplates)) {
+            $topicLines = collect($csTemplates)->map(function (array $tpl): string {
+                $topicName = trim((string) ($tpl['topic'] ?? ''));
+                $keywords = trim((string) ($tpl['trigger_keywords'] ?? ''));
+
+                return $keywords !== '' ? "- {$topicName} (kata kunci: {$keywords})" : "- {$topicName}";
+            })->implode("\n");
+
+            $systemPrompt .= "\n\n[ATURAN PENGALIHAN KE CS / ADMIN]\n"
+                ."Jika pesan terbaru pengguna konteksnya membahas atau meminta bantuan terkait salah satu topik di bawah ini:\n"
+                ."{$topicLines}\n"
+                ."Maka JANGAN menjawab sendiri; balas HANYA persis dengan format:\n"
+                ."[ESCALATE_TOPIC:Nama Topik]\n"
+                .'Ganti "Nama Topik" sama persis dengan daftar di atas. Jika pesan pengguna tidak termasuk topik di atas, jawab pengguna secara normal.';
         }
 
         // Query LLM Service dengan antrean teratur (queue lock) dan jeda optimal agar tidak terjadi limit / tabrakan antrean
@@ -681,6 +572,23 @@ class ChatController extends Controller
             ]);
         }
 
+        // Deteksi jika AI menandai pesan pengguna cocok konteks topik yang wajib dialihkan ke CS
+        if (! empty($csTemplates) && preg_match('/\[ESCALATE_TOPIC:\s*([^\]]+)\]/i', $llmResult->content, $topicMatch)) {
+            $detectedName = trim($topicMatch[1]);
+            $matchedCsTemplate = $this->findTemplateByTopic($csTemplates, $detectedName) ?? $csTemplates[0];
+            $topicTitle = trim((string) ($matchedCsTemplate['topic'] ?? $detectedName)) ?: $detectedName;
+
+            return $this->escalateConversationToCs(
+                application: $application,
+                conversation: $conversation,
+                userMessage: $userMessage,
+                escalationType: $this->resolveTopicEscalationType($topicTitle),
+                title: "Topik Chat: {$topicTitle}",
+                replyText: $this->buildTopicCsRedirectMessage($topicTitle),
+                userIdentifier: (string) ($conversation->user_identifier ?: $conversation->uuid),
+            );
+        }
+
         // Save assistant response
         $assistantMessage = Message::create([
             'conversation_id' => $conversation->id,
@@ -693,23 +601,276 @@ class ChatController extends Controller
 
         return response()->json([
             'conversation_uuid' => $conversation->uuid,
-            'user_message' => [
-                'id' => (string) $userMessage->id,
-                'role' => 'user',
-                'content' => $userMessage->content,
-                'media_url' => $userMessage->media_url,
-                'media_type' => $userMessage->media_type,
-                'created_at' => $userMessage->created_at?->format('H:i') ?? '',
-            ],
-            'assistant_message' => [
-                'id' => (string) $assistantMessage->id,
-                'role' => 'assistant',
-                'content' => $assistantMessage->content,
-                'media_url' => $assistantMessage->media_url,
-                'media_type' => $assistantMessage->media_type,
-                'created_at' => $assistantMessage->created_at?->format('H:i') ?? '',
-            ],
+            'is_waiting_admin' => false,
+            'user_message' => $this->formatMessagePayload($userMessage),
+            'assistant_message' => $this->formatMessagePayload($assistantMessage),
         ]);
+    }
+
+    /**
+     * Format a message model for chat JSON responses.
+     *
+     * @return array<string, string|null>
+     */
+    private function formatMessagePayload(Message $message): array
+    {
+        return [
+            'id' => (string) $message->id,
+            'role' => $message->role,
+            'content' => $message->content,
+            'media_url' => $message->media_url,
+            'media_type' => $message->media_type,
+            'created_at' => $message->created_at?->format('H:i') ?? '',
+        ];
+    }
+
+    /**
+     * Persist escalation state, broadcast alert, and respond with CS handoff message.
+     */
+    private function escalateConversationToCs(
+        Application $application,
+        Conversation $conversation,
+        Message $userMessage,
+        string $escalationType,
+        string $title,
+        string $replyText,
+        string $userIdentifier,
+    ): JsonResponse {
+        $conversation->update([
+            'is_waiting_admin' => true,
+            'last_activity_at' => now(),
+        ]);
+
+        $escalation = BotEscalation::create([
+            'application_id' => $application->id,
+            'conversation_id' => $conversation->id,
+            'user_identifier' => $userIdentifier,
+            'type' => $escalationType,
+            'title' => $title,
+            'message' => $userMessage->content,
+            'is_read' => false,
+            'is_resolved' => false,
+        ]);
+
+        BotEscalationCreated::safeDispatch($escalation);
+
+        $assistantMessage = Message::create([
+            'conversation_id' => $conversation->id,
+            'role' => 'assistant',
+            'content' => $replyText,
+            'tokens_used' => 0,
+        ]);
+
+        MessageSent::safeDispatch($assistantMessage);
+
+        return response()->json([
+            'conversation_uuid' => $conversation->uuid,
+            'is_waiting_admin' => true,
+            'user_message' => $this->formatMessagePayload($userMessage),
+            'assistant_message' => $this->formatMessagePayload($assistantMessage),
+        ]);
+    }
+
+    /**
+     * Get configured chat templates or defaults for the application.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function getApplicationChatTemplates(Application $application): array
+    {
+        $chatSettings = is_array($application->chat_settings) ? $application->chat_settings : [];
+        if (isset($chatSettings['chat_templates']) && is_array($chatSettings['chat_templates']) && count($chatSettings['chat_templates']) > 0) {
+            return $chatSettings['chat_templates'];
+        }
+
+        return [
+            [
+                'id' => 'tpl-1',
+                'topic' => 'Deposit',
+                'bot_reply' => 'Silakan isi data di form yang muncul ya Bosku, biar saya cek status depositnya.',
+                'form_type' => 'deposit_status',
+                'trigger_keywords' => 'deposit, depo, setor dana',
+                'route_to' => 'ai',
+            ],
+            [
+                'id' => 'tpl-2',
+                'topic' => 'Withdraw',
+                'bot_reply' => 'Silakan isi data di form yang muncul ya Bosku, biar saya cek status withdraw-nya.',
+                'form_type' => 'withdraw_status',
+                'trigger_keywords' => 'withdraw, wd, tarik dana',
+                'route_to' => 'ai',
+            ],
+            [
+                'id' => 'tpl-3',
+                'topic' => 'Klaim Bonus & Promo',
+                'bot_reply' => 'Hallo bosku 👋 {waktu}, ada yang bisa dibantu terkait klaim bonus atau promonya, Bosku?',
+                'form_type' => 'none',
+                'trigger_keywords' => 'bonus, promo, cashback, turnover',
+                'route_to' => 'ai',
+            ],
+            [
+                'id' => 'tpl-4',
+                'topic' => 'Kendala Login & Akun',
+                'bot_reply' => 'Hallo bosku 👋 {waktu}, ada kendala saat login atau lupa password akunnya, Bosku? Mohon infokan kendalanya ya.',
+                'form_type' => 'none',
+                'trigger_keywords' => 'login, password, lupa sandi, akun terkunci',
+                'route_to' => 'ai',
+            ],
+            [
+                'id' => 'tpl-5',
+                'topic' => 'Prediksi & Pasaran Togel',
+                'bot_reply' => 'Hallo bosku 👋 {waktu}, ingin info prediksi pasaran togel apa hari ini, Bosku?',
+                'form_type' => 'none',
+                'trigger_keywords' => 'prediksi, togel, pasaran, angka keluar',
+                'route_to' => 'ai',
+            ],
+            [
+                'id' => 'tpl-6',
+                'topic' => 'Bocoran Slot Gacor',
+                'bot_reply' => 'Hallo bosku 👋 {waktu}, sedang mencari bocoran slot gacor provider apa hari ini, Bosku?',
+                'form_type' => 'none',
+                'trigger_keywords' => 'slot, gacor, rtp, bocoran',
+                'route_to' => 'ai',
+            ],
+            [
+                'id' => 'tpl-7',
+                'topic' => 'Lainnya',
+                'bot_reply' => 'Hallo bosku 👋 {waktu}, ada yang bisa kami bantu hari ini, Bosku?',
+                'form_type' => 'none',
+                'trigger_keywords' => '',
+                'route_to' => 'ai',
+            ],
+        ];
+    }
+
+    /**
+     * Find a template entry matching the exact topic label.
+     *
+     * @param  array<int, array<string, mixed>>  $chatTemplates
+     * @return array<string, mixed>|null
+     */
+    private function findTemplateByTopic(array $chatTemplates, string $topicRaw): ?array
+    {
+        $needle = strtolower(trim($topicRaw));
+        if ($needle === '') {
+            return null;
+        }
+
+        foreach ($chatTemplates as $tpl) {
+            if (strtolower(trim((string) ($tpl['topic'] ?? ''))) === $needle) {
+                return $tpl;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Match user text against CS-routed topic names and trigger keywords.
+     *
+     * @param  array<int, array<string, mixed>>  $csTemplates
+     * @return array<string, mixed>|null
+     */
+    private function findMatchingCsTemplateByKeywords(array $csTemplates, string $userText): ?array
+    {
+        $normalizedText = strtolower(trim($userText));
+        if ($normalizedText === '') {
+            return null;
+        }
+
+        $stopWords = ['dan', 'atau', 'yang', 'untuk', 'dengan', 'kami', 'bisa', 'lainnya', 'kendala'];
+
+        foreach ($csTemplates as $tpl) {
+            $topicRaw = strtolower(trim((string) ($tpl['topic'] ?? '')));
+            $keywordsRaw = (string) ($tpl['trigger_keywords'] ?? '');
+
+            $terms = collect(explode(',', $keywordsRaw))
+                ->map(fn (string $term): string => strtolower(trim($term)))
+                ->filter(fn (string $term): bool => $term !== '');
+
+            if ($topicRaw !== '' && $topicRaw !== 'lainnya') {
+                $terms->push($topicRaw);
+                foreach (preg_split('/[^a-z0-9]+/i', $topicRaw) ?: [] as $word) {
+                    if (strlen($word) >= 3 && ! in_array($word, $stopWords, true)) {
+                        $terms->push($word);
+                    }
+                }
+            }
+
+            foreach ($terms->unique() as $term) {
+                if (preg_match('/(?:^|[^a-z0-9])'.preg_quote($term, '/').'(?:[^a-z0-9]|$)/iu', $normalizedText)) {
+                    return $tpl;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Format template bot reply replacing dynamic placeholders and prepending interactive form tags.
+     *
+     * @param  array<string, mixed>  $template
+     */
+    private function formatChatTemplateReply(Application $application, array $template, string $topicRaw, string $userId): string
+    {
+        $replyRaw = (string) ($template['bot_reply'] ?? '');
+        $formType = (string) ($template['form_type'] ?? 'none');
+
+        if ($formType === 'deposit_status' && ! str_contains($replyRaw, '[FORM:deposit_status]')) {
+            $replyRaw = "[FORM:deposit_status]\n".$replyRaw;
+        } elseif ($formType === 'withdraw_status' && ! str_contains($replyRaw, '[FORM:withdraw_status]')) {
+            $replyRaw = "[FORM:withdraw_status]\n".$replyRaw;
+        }
+
+        return str_replace(
+            ['{waktu}', '{topik}', '{user_id}', '{app_name}'],
+            [$this->getTimeGreetingWib(), $topicRaw, $userId, $application->name],
+            $replyRaw
+        );
+    }
+
+    private function getTimeGreetingWib(): string
+    {
+        $nowHour = (int) now()->timezone('Asia/Jakarta')->format('H');
+
+        return match (true) {
+            $nowHour >= 5 && $nowHour < 11 => 'Selamat Pagi',
+            $nowHour >= 11 && $nowHour < 15 => 'Selamat Siang',
+            $nowHour >= 15 && $nowHour < 18 => 'Selamat Sore',
+            default => 'Selamat Malam',
+        };
+    }
+
+    private function formatFallbackTopicLabel(string $topicRaw): string
+    {
+        return match (strtolower(trim($topicRaw))) {
+            'deposit & withdraw', 'deposit', 'withdraw' => 'depositnya',
+            'klaim bonus & promo', 'klaim bonus', 'promo' => 'klaim bonusnya',
+            'kendala login & password', 'login', 'password', 'kendala login & akun' => 'kendala loginnya',
+            'prediksi & pasaran togel', 'togel' => 'prediksi togelnya',
+            'bocoran slot gacor', 'slot' => 'bocoran slotnya',
+            'lainnya' => 'pertanyaan bosku',
+            default => strtolower(trim($topicRaw)),
+        };
+    }
+
+    private function buildTopicCsRedirectMessage(string $topicTitle): string
+    {
+        return "Baik Bosku, terkait **{$topicTitle}** percakapan Anda langsung kami alihkan ke Admin Customer Service kami. Mohon ditunggu sebentar ya Bosku 🙏";
+    }
+
+    private function resolveTopicEscalationType(string $topicTitle): string
+    {
+        $lower = strtolower($topicTitle);
+        if (str_contains($lower, 'withdraw')) {
+            return 'withdraw_check';
+        }
+        if (str_contains($lower, 'deposit')) {
+            return 'deposit_check';
+        }
+
+        return 'human_cs_request';
     }
 
     /**

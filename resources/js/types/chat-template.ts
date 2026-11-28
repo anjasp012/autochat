@@ -5,6 +5,7 @@ export interface ChatTemplate {
     trigger_keywords?: string;
     show_in_select?: boolean;
     form_type?: 'none' | 'deposit_status' | 'withdraw_status';
+    route_to?: 'ai' | 'cs';
 }
 
 export interface PresetAvatar {

@@ -227,6 +227,7 @@ export default function AdminSettings({ application }: Props) {
             show_in_select: true,
             bot_reply: 'Hallo bosku 👋 {waktu}, ada yang bisa dibantu, Bosku?',
             form_type: 'none',
+            route_to: 'ai',
         });
         updateChatSetting('chat_templates', current);
     };
@@ -1065,7 +1066,7 @@ export default function AdminSettings({ application }: Props) {
                                         </div>
                                     </div>
                                     <CardDescription className="text-xs">
-                                        Atur pilihan topik yang muncul di dropdown formulir pertama kali pengunjung masuk chat, beserta pesan balasan otomatis CS/Bot dan formulir interaktif (seperti Form Deposit atau Form Withdraw).
+                                        Atur pilihan topik pada dropdown &quot;Pertanyaan yang bisa kami bantu&quot;, kata kunci pemicu, dan toggle apakah langsung dialihkan ke CS atau dijawab Bot AI menggunakan template yang ada.
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-3.5">
@@ -1084,7 +1085,9 @@ export default function AdminSettings({ application }: Props) {
                                     </div>
 
                                     <div className="space-y-3">
-                                        {(data.chat_settings.chat_templates || []).map((tpl: ChatTemplate, idx: number) => (
+                                        {(data.chat_settings.chat_templates || []).map((tpl: ChatTemplate, idx: number) => {
+                                            const isDirectCs = tpl.route_to === 'cs';
+                                            return (
                                             <div
                                                 key={tpl.id || idx}
                                                 className="p-3.5 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors space-y-2.5"
@@ -1114,6 +1117,15 @@ export default function AdminSettings({ application }: Props) {
                                                             </select>
                                                         </div>
                                                     </div>
+                                                    <span
+                                                        className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${
+                                                            isDirectCs
+                                                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                                                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                                                        }`}
+                                                    >
+                                                        {isDirectCs ? 'Langsung CS' : 'Dijawab AI'}
+                                                    </span>
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
@@ -1125,21 +1137,23 @@ export default function AdminSettings({ application }: Props) {
                                                     </Button>
                                                 </div>
 
-                                                {/* Kata Kunci Pemicu & Pilihan Tampil di Form Select */}
-                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-border/40">
-                                                    <div>
-                                                        <Label className="text-[10px] font-semibold text-muted-foreground mb-1 block">
-                                                            Kata Kunci Pemicu Otomatis (misal: terimakasih, makasih)
-                                                        </Label>
-                                                        <Input
-                                                            value={tpl.trigger_keywords || ''}
-                                                            onChange={(e) => handleUpdateTemplate(tpl.id, 'trigger_keywords', e.target.value)}
-                                                            placeholder="Contoh: terimakasih, makasih, thank you"
-                                                            className="h-8 text-xs font-mono"
-                                                        />
-                                                    </div>
+                                                {/* Kata Kunci Pemicu */}
+                                                <div className="pt-1 border-t border-border/40">
+                                                    <Label className="text-[10px] font-semibold text-muted-foreground mb-1 block">
+                                                        Kata Kunci Pemicu Konteks (untuk chat manual, pisahkan dengan koma)
+                                                    </Label>
+                                                    <Input
+                                                        value={tpl.trigger_keywords || ''}
+                                                        onChange={(e) => handleUpdateTemplate(tpl.id, 'trigger_keywords', e.target.value)}
+                                                        placeholder="Contoh: deposit, depo, setor dana"
+                                                        className="h-8 text-xs font-mono"
+                                                    />
+                                                </div>
+
+                                                {/* Toggle Tampil di Select & Toggle Arahkan ke CS vs Dijawab AI */}
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                                     <div className="flex items-center justify-between border border-border/60 rounded-lg px-3 py-1.5 bg-background/50">
-                                                        <div className="space-y-0.5">
+                                                        <div className="space-y-0.5 pr-2">
                                                             <span className="text-xs font-semibold block text-foreground">
                                                                 Tampil di Dropdown Select
                                                             </span>
@@ -1152,22 +1166,56 @@ export default function AdminSettings({ application }: Props) {
                                                             onCheckedChange={(checked) => handleUpdateTemplate(tpl.id, 'show_in_select', checked)}
                                                         />
                                                     </div>
+
+                                                    <div
+                                                        className={`flex items-center justify-between border rounded-lg px-3 py-1.5 transition-colors ${
+                                                            isDirectCs
+                                                                ? 'border-amber-500/40 bg-amber-500/10'
+                                                                : 'border-border/60 bg-background/50'
+                                                        }`}
+                                                    >
+                                                        <div className="space-y-0.5 pr-2">
+                                                            <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                                                                {isDirectCs ? (
+                                                                    <Users className="size-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                                                ) : (
+                                                                    <Bot className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                                                )}
+                                                                <span>{isDirectCs ? 'Langsung Arahkan ke CS' : 'Dijawab AI (Template)'}</span>
+                                                            </span>
+                                                            <span className="text-[10px] text-muted-foreground block">
+                                                                {isDirectCs
+                                                                    ? 'Langsung dialihkan ke Admin CS'
+                                                                    : 'Dijawab AI dengan template yg ada'}
+                                                            </span>
+                                                        </div>
+                                                        <Switch
+                                                            checked={isDirectCs}
+                                                            onCheckedChange={(checked) => handleUpdateTemplate(tpl.id, 'route_to', checked ? 'cs' : 'ai')}
+                                                        />
+                                                    </div>
                                                 </div>
 
                                                 <div>
-                                                    <Label className="text-[11px] font-semibold text-muted-foreground mb-1 block">
-                                                        Template Balasan CS / Bot:
+                                                    <Label className="text-[11px] font-semibold text-muted-foreground mb-1 flex items-center justify-between gap-2">
+                                                        <span>Template Balasan CS / Bot:</span>
+                                                        {isDirectCs && (
+                                                            <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                                                                Saat mode CS aktif, percakapan langsung dialihkan ke CS
+                                                            </span>
+                                                        )}
                                                     </Label>
                                                     <Textarea
                                                         rows={2}
                                                         value={tpl.bot_reply}
                                                         onChange={(e) => handleUpdateTemplate(tpl.id, 'bot_reply', e.target.value)}
                                                         placeholder="Tulis balasan bot..."
-                                                        className="text-xs leading-relaxed"
+                                                        className={`text-xs leading-relaxed ${isDirectCs ? 'opacity-65' : ''}`}
                                                     />
                                                 </div>
                                             </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 </CardContent>
                             </Card>
