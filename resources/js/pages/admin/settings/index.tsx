@@ -337,7 +337,7 @@ export default function AdminSettings({ application }: Props) {
         setCannedSavedMessage(null);
         setCannedErrorMessage(null);
         router.put(
-            `/applications/${application.id}`,
+            `/admin/applications/${application.id}`,
             {
                 chat_settings: {
                     canned_responses: sanitizeCannedForPayload(nextCanned),

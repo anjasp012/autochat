@@ -335,3 +335,36 @@ test('operator submitting empty or hash-only automate shortcut fails validation'
     $response->assertRedirect('/setting');
     $response->assertSessionHasErrors(['chat_settings.canned_responses.0.shortcut']);
 });
+
+test('operator can update automate canned responses via /admin/applications endpoint', function () {
+    $app = Application::factory()->create([
+        'app_id' => 'operator-admin-route-app',
+    ]);
+
+    $operator = User::factory()->create([
+        'role' => 'operator',
+        'is_admin' => false,
+        'assigned_application_ids' => [$app->id],
+    ]);
+
+    $response = $this->actingAs($operator)
+        ->from('/setting')
+        ->put("/admin/applications/{$app->id}", [
+            'chat_settings' => [
+                'canned_responses' => [
+                    [
+                        'id' => 'cr-100',
+                        'shortcut' => 'sapa',
+                        'content' => 'Halo bosku!',
+                        'scope' => 'shared',
+                    ],
+                ],
+            ],
+        ]);
+
+    $response->assertRedirect('/setting');
+    $response->assertSessionHasNoErrors();
+
+    expect($app->fresh()->chat_settings['canned_responses'])->toHaveCount(1);
+    expect($app->fresh()->chat_settings['canned_responses'][0]['shortcut'])->toBe('sapa');
+});
