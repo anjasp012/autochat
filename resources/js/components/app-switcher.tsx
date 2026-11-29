@@ -47,7 +47,7 @@ export function AppSwitcher() {
         if (appId === currentAppId) return;
 
         router.post(
-            '/admin/applications/switch-current',
+            '/applications/switch-current',
             { app_id: appId },
             { preserveScroll: true }
         );

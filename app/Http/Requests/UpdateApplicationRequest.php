@@ -75,46 +75,6 @@ class UpdateApplicationRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if (! $this->user()?->isSuperAdmin()) {
-            $cannedResponses = $this->input('chat_settings.canned_responses');
-
-            if (is_array($cannedResponses)) {
-                $normalized = array_values(array_map(function (mixed $item): mixed {
-                    if (! is_array($item)) {
-                        return $item;
-                    }
-
-                    $shortcut = is_scalar($item['shortcut'] ?? null)
-                        ? strtolower(ltrim(trim((string) $item['shortcut']), '# '))
-                        : ($item['shortcut'] ?? null);
-
-                    $scope = ($item['scope'] ?? null) === 'private' ? 'private' : 'shared';
-
-                    return [
-                        'id' => isset($item['id']) && is_scalar($item['id']) && trim((string) $item['id']) !== ''
-                            ? trim((string) $item['id'])
-                            : null,
-                        'shortcut' => $shortcut,
-                        'content' => is_scalar($item['content'] ?? null)
-                            ? trim((string) $item['content'])
-                            : ($item['content'] ?? null),
-                        'scope' => $scope,
-                        'created_by' => isset($item['created_by']) && is_scalar($item['created_by']) && trim((string) $item['created_by']) !== ''
-                            ? mb_substr(trim((string) $item['created_by']), 0, 100)
-                            : null,
-                        'updated_at' => isset($item['updated_at']) && is_scalar($item['updated_at']) && trim((string) $item['updated_at']) !== ''
-                            ? mb_substr(trim((string) $item['updated_at']), 0, 100)
-                            : null,
-                    ];
-                }, $cannedResponses));
-
-                $chatSettings = is_array($this->input('chat_settings')) ? $this->input('chat_settings') : [];
-                $chatSettings['canned_responses'] = $normalized;
-
-                $this->merge([
-                    'chat_settings' => $chatSettings,
-                ]);
-            }
-
             return;
         }
 
