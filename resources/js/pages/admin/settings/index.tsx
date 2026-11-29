@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
+    AlertCircle,
     ArrowRight,
     ArrowUpRight,
     Bot,
@@ -283,6 +284,8 @@ export default function AdminSettings({ application }: Props) {
     const [editingCannedId, setEditingCannedId] = useState<string | null>(null);
     const [savingCanned, setSavingCanned] = useState(false);
     const [cannedSavedMessage, setCannedSavedMessage] = useState<string | null>(null);
+    const [cannedErrorMessage, setCannedErrorMessage] = useState<string | null>(null);
+    const [cannedDialogError, setCannedDialogError] = useState<string | null>(null);
     const [cannedForm, setCannedForm] = useState<{
         shortcut: string;
         content: string;
@@ -294,20 +297,67 @@ export default function AdminSettings({ application }: Props) {
     });
     const [isCannedDialogOpen, setIsCannedDialogOpen] = useState(false);
 
-    const persistOperatorCanned = (nextCanned: CannedResponse[], successText: string) => {
+    useEffect(() => {
+        const nextList = Array.isArray(application.chat_settings?.canned_responses)
+            ? application.chat_settings.canned_responses
+            : DEFAULT_CANNED_RESPONSES;
+        setData('chat_settings', {
+            ...data.chat_settings,
+            canned_responses: nextList,
+        });
+        setCannedSavedMessage(null);
+        setCannedErrorMessage(null);
+    }, [application.id]);
+
+    const sanitizeCannedForPayload = (items: CannedResponse[]) =>
+        items.map((item) => ({
+            id: item.id != null && String(item.id).trim() !== '' ? String(item.id).trim() : undefined,
+            shortcut: String(item.shortcut || '')
+                .trim()
+                .replace(/^#+\s*/, '')
+                .toLowerCase(),
+            content: String(item.content || '').trim(),
+            scope: item.scope === 'private' ? 'private' : 'shared',
+            created_by:
+                item.created_by != null && String(item.created_by).trim() !== ''
+                    ? String(item.created_by).trim().slice(0, 100)
+                    : undefined,
+            updated_at:
+                item.updated_at != null && String(item.updated_at).trim() !== ''
+                    ? String(item.updated_at).trim().slice(0, 100)
+                    : undefined,
+        }));
+
+    const persistOperatorCanned = (
+        nextCanned: CannedResponse[],
+        successText: string,
+        rollbackCanned?: CannedResponse[]
+    ) => {
         setSavingCanned(true);
         setCannedSavedMessage(null);
+        setCannedErrorMessage(null);
         router.put(
             `/applications/${application.id}`,
             {
                 chat_settings: {
-                    canned_responses: nextCanned.map((item) => ({ ...item })),
+                    canned_responses: sanitizeCannedForPayload(nextCanned),
                 },
             },
             {
                 preserveScroll: true,
                 onSuccess: () => {
                     setCannedSavedMessage(successText);
+                },
+                onError: (errBag) => {
+                    if (rollbackCanned) {
+                        updateChatSetting('canned_responses', rollbackCanned);
+                    }
+                    const firstErr = Object.values(errBag || {})[0];
+                    setCannedErrorMessage(
+                        typeof firstErr === 'string' && firstErr
+                            ? firstErr
+                            : 'Gagal menyimpan automate. Pastikan shortcut dan isi pesan valid.'
+                    );
                 },
                 onFinish: () => {
                     setSavingCanned(false);
@@ -319,6 +369,7 @@ export default function AdminSettings({ application }: Props) {
     // Handlers Automate / Canned Responses
     const handleOpenAddCanned = () => {
         setEditingCannedId(null);
+        setCannedDialogError(null);
         setCannedForm({
             shortcut: '',
             content: '',
@@ -329,6 +380,7 @@ export default function AdminSettings({ application }: Props) {
 
     const handleOpenEditCanned = (cr: CannedResponse) => {
         setEditingCannedId(cr.id);
+        setCannedDialogError(null);
         setCannedForm({
             shortcut: cr.shortcut,
             content: cr.content,
@@ -339,9 +391,15 @@ export default function AdminSettings({ application }: Props) {
 
     const handleSaveCanned = (e?: React.FormEvent) => {
         if (e) e.preventDefault();
-        if (!cannedForm.shortcut.trim() || !cannedForm.content.trim()) return;
+        const cleanShortcut = cannedForm.shortcut.trim().replace(/^#+\s*/, '').toLowerCase();
+        const cleanContent = cannedForm.content.trim();
 
-        const cleanShortcut = cannedForm.shortcut.trim().replace(/^#\s*/, '').toLowerCase();
+        if (!cleanShortcut || !cleanContent) {
+            setCannedDialogError('Shortcut hashtag dan isi pesan automate wajib diisi.');
+            return;
+        }
+
+        setCannedDialogError(null);
         const current = [...(data.chat_settings.canned_responses || [])];
         const authorLabel = user?.name || (isSuperAdmin ? 'Admin ' + application.name : 'CS');
         const dateLabel = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -353,7 +411,7 @@ export default function AdminSettings({ application }: Props) {
                     return {
                         ...item,
                         shortcut: cleanShortcut,
-                        content: cannedForm.content.trim(),
+                        content: cleanContent,
                         scope: cannedForm.scope || 'shared',
                         updated_at: dateLabel,
                     };
@@ -364,7 +422,7 @@ export default function AdminSettings({ application }: Props) {
             const newItem: CannedResponse = {
                 id: `cr-${Date.now()}`,
                 shortcut: cleanShortcut,
-                content: cannedForm.content.trim(),
+                content: cleanContent,
                 scope: cannedForm.scope || 'shared',
                 created_by: authorLabel,
                 updated_at: dateLabel,
@@ -378,17 +436,19 @@ export default function AdminSettings({ application }: Props) {
         if (!isSuperAdmin) {
             persistOperatorCanned(
                 nextCanned,
-                editingCannedId ? 'Automate berhasil diperbarui.' : 'Automate berhasil ditambahkan.'
+                editingCannedId ? 'Automate berhasil diperbarui.' : 'Automate berhasil ditambahkan.',
+                current
             );
         }
     };
 
     const handleRemoveCanned = (id: string) => {
-        const current = (data.chat_settings.canned_responses || []).filter((cr: CannedResponse) => cr.id !== id);
+        const previous = [...(data.chat_settings.canned_responses || [])];
+        const current = previous.filter((cr: CannedResponse) => cr.id !== id);
         updateChatSetting('canned_responses', current);
 
         if (!isSuperAdmin) {
-            persistOperatorCanned(current, 'Automate berhasil dihapus.');
+            persistOperatorCanned(current, 'Automate berhasil dihapus.', previous);
         }
     };
 
@@ -656,6 +716,13 @@ export default function AdminSettings({ application }: Props) {
                             <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                                 <CheckCircle2 className="size-4 shrink-0" />
                                 <span>{cannedSavedMessage || flash?.success}</span>
+                            </div>
+                        )}
+
+                        {cannedErrorMessage && (
+                            <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive">
+                                <AlertCircle className="size-4 shrink-0" />
+                                <span>{cannedErrorMessage}</span>
                             </div>
                         )}
 
@@ -2029,6 +2096,12 @@ export default function AdminSettings({ application }: Props) {
                     </DialogHeader>
 
                     <form onSubmit={handleSaveCanned} className="space-y-3.5 py-2">
+                        {cannedDialogError && (
+                            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                                <AlertCircle className="size-3.5 shrink-0" />
+                                <span>{cannedDialogError}</span>
+                            </div>
+                        )}
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold">Shortcut Hashtag (#)</Label>
                             <div className="relative">
