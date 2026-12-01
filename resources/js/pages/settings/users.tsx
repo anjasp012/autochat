@@ -17,6 +17,7 @@ import {
     Users,
 } from 'lucide-react';
 import Heading from '@/components/heading';
+import { InitialAvatar } from '@/components/initial-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -200,19 +201,11 @@ export default function UsersSettings({ users, applications }: Props) {
                                 className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4.5 rounded-2xl border border-border bg-card shadow-2xs hover:border-border/80 transition-all"
                             >
                                 <div className="flex items-start gap-3.5 min-w-0">
-                                    <div
-                                        className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${
-                                            isAdmin
-                                                ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20'
-                                                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                        }`}
-                                    >
-                                        {isAdmin ? (
-                                            <ShieldCheck className="size-5" />
-                                        ) : (
-                                            <Headphones className="size-5" />
-                                        )}
-                                    </div>
+                                    <InitialAvatar
+                                        name={user.name}
+                                        seed={user.email || user.name}
+                                        className="size-11 text-base"
+                                    />
 
                                     <div className="space-y-1 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">

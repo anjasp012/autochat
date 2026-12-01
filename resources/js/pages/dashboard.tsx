@@ -15,6 +15,7 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
+import { InitialAvatar } from '@/components/initial-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
@@ -411,9 +412,15 @@ export default function Dashboard({
                                     <Link
                                         key={conv.id}
                                         href={`/conversations/${conv.uuid}`}
-                                        className="flex items-center justify-between p-3 rounded-xl border border-border/60 bg-muted/20 hover:bg-muted/50 transition-colors cursor-pointer block"
+                                        className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border/60 bg-muted/20 hover:bg-muted/50 transition-colors cursor-pointer"
                                     >
-                                        <div className="min-w-0 flex-1 mr-3">
+                                        <InitialAvatar
+                                            name={conv.user_identifier || 'Pengunjung'}
+                                            seed={conv.user_identifier || conv.uuid}
+                                            fallback="P"
+                                            className="size-8 text-xs"
+                                        />
+                                        <div className="min-w-0 flex-1 mr-1">
                                             <div className="flex items-center gap-2">
                                                 <span className="text-xs font-bold text-foreground truncate">
                                                     {conv.user_identifier || `Pengunjung #${conv.id}`}

@@ -12,6 +12,7 @@ import {
     User,
     UserCheck,
 } from 'lucide-react';
+import { InitialAvatar } from '@/components/initial-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -45,6 +46,7 @@ interface Conversation {
     id: number;
     uuid: string;
     application_id: number;
+    user_identifier?: string | null;
     ip_address: string | null;
     user_agent: string | null;
     last_activity_at: string;
@@ -254,17 +256,35 @@ export default function ConversationsShow({ conversation }: Props) {
                                             isRight ? 'ml-auto flex-row-reverse' : 'mr-auto'
                                         }`}
                                     >
-                                        <div
-                                            className={`flex size-8 shrink-0 items-center justify-center rounded-xl shadow-xs text-xs font-semibold ${
-                                                isRight
-                                                    ? isAdmin
-                                                        ? 'bg-emerald-600 text-white'
-                                                        : 'bg-emerald-700 text-white dark:bg-emerald-800'
-                                                    : 'bg-neutral-800 text-white dark:bg-neutral-700'
-                                            }`}
-                                        >
-                                            {isAdmin ? <UserCheck className="size-4" /> : isAssistant ? <Bot className="size-4" /> : <User className="size-4" />}
-                                        </div>
+                                        {isAdmin ? (
+                                            <InitialAvatar
+                                                name={
+                                                    msg.sender?.name ||
+                                                    msg.sender_name ||
+                                                    conversation.taken_over_by?.name ||
+                                                    'Admin CS'
+                                                }
+                                                seed={
+                                                    msg.sender?.name ||
+                                                    msg.sender_name ||
+                                                    conversation.taken_over_by?.name ||
+                                                    'Admin CS'
+                                                }
+                                                fallback="A"
+                                                className="size-8 text-xs"
+                                            />
+                                        ) : isAssistant ? (
+                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full shadow-xs text-xs font-semibold bg-emerald-700 text-white dark:bg-emerald-800">
+                                                <Bot className="size-4" />
+                                            </div>
+                                        ) : (
+                                            <InitialAvatar
+                                                name={conversation.user_identifier || 'Pengunjung'}
+                                                seed={conversation.user_identifier || conversation.uuid}
+                                                fallback="P"
+                                                className="size-8 text-xs"
+                                            />
+                                        )}
 
                                         <div className={`flex flex-col gap-1 min-w-0 ${isRight ? 'items-end' : 'items-start'}`}>
                                             <div className="flex items-center gap-2 text-[11px] text-muted-foreground px-1">
@@ -273,7 +293,7 @@ export default function ConversationsShow({ conversation }: Props) {
                                                         ? msg.sender?.name || msg.sender_name || conversation.taken_over_by?.name || 'Admin CS'
                                                         : isAssistant
                                                           ? 'Asisten AI'
-                                                          : 'Pengunjung'}
+                                                          : conversation.user_identifier || 'Pengunjung'}
                                                 </span>
                                                 <span className="flex items-center gap-1 font-mono text-[10px]">
                                                     <Clock className="size-2.5" />

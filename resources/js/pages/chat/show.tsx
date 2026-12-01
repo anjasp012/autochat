@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import ChatMarkdown from '@/components/chat-markdown';
 import InChatForm from '@/components/in-chat-form';
+import { InitialAvatar } from '@/components/initial-avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { echo } from '@/echo';
@@ -1217,9 +1218,13 @@ export default function ChatShow({
                                                 >
                                                     {/* Avatar Icon */}
                                                     {isUser ? (
-                                                        <div className="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold shadow-2xs bg-neutral-900 text-white">
-                                                             <UserIcon className="size-3.5" />
-                                                        </div>
+                                                        <InitialAvatar
+                                                            name={userId || 'User'}
+                                                            seed={userId || sessionUuid || 'user'}
+                                                            fallback="U"
+                                                            className="size-7 text-xs"
+                                                            title={userId || 'Anda'}
+                                                        />
                                                     ) : (
                                                         <div className="relative size-8 shrink-0 rounded-full overflow-hidden border border-neutral-200 shadow-2xs bg-amber-100 flex items-center justify-center">
                                                             <img

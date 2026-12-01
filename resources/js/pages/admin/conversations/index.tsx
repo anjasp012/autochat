@@ -25,6 +25,7 @@ import {
     Zap,
 } from 'lucide-react';
 import ChatMarkdown from '@/components/chat-markdown';
+import { InitialAvatar } from '@/components/initial-avatar';
 import { CannedResponse, DEFAULT_CANNED_RESPONSES } from '@/types/canned-response';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -966,15 +967,18 @@ export default function ConversationsIndex({
                                             }`}
                                     >
                                         {/* Avatar */}
-                                        <div className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary shadow-2xs">
-                                            <User className="size-5" />
+                                        <InitialAvatar
+                                            name={displayName}
+                                            seed={conv.user_identifier || conv.uuid}
+                                            className="size-10 text-sm"
+                                        >
                                             {hasUnreadAdminMessage && (
-                                                <span className="absolute -top-1 -right-1 flex size-3.5" title="Pesan baru belum dibalas admin">
+                                                <span className="absolute -top-0.5 -right-0.5 flex size-3.5" title="Pesan baru belum dibalas admin">
                                                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75" />
                                                     <span className="relative inline-flex rounded-full size-3.5 bg-rose-500 border-2 border-background" />
                                                 </span>
                                             )}
-                                        </div>
+                                        </InitialAvatar>
 
                                         {/* Content Preview */}
                                         <div className="flex-1 min-w-0">
@@ -1051,9 +1055,11 @@ export default function ConversationsIndex({
                                     >
                                         <ArrowLeft className="size-4" />
                                     </button>
-                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary shadow-xs">
-                                        <User className="size-4.5" />
-                                    </div>
+                                    <InitialAvatar
+                                        name={activeDisplayName}
+                                        seed={activeConversation.user_identifier || activeConversation.uuid}
+                                        className="size-9 text-sm"
+                                    />
                                     <div className="flex flex-col min-w-0">
                                         <div className="flex items-center gap-2">
                                             <span className="text-sm font-bold truncate text-foreground flex items-center gap-1.5">
@@ -1206,12 +1212,12 @@ export default function ConversationsIndex({
                                                 className={`flex items-end gap-2.5 ${isRight ? 'justify-end' : 'justify-start'}`}
                                             >
                                                 {!isRight && (
-                                                    <div
-                                                        className="flex size-7 shrink-0 items-center justify-center rounded-full mb-1 shadow-2xs bg-neutral-800 text-white dark:bg-neutral-700"
+                                                    <InitialAvatar
+                                                        name={activeDisplayName || 'Pengunjung'}
+                                                        seed={activeConversation.user_identifier || activeConversation.uuid}
+                                                        className="size-7 text-[11px] mb-1"
                                                         title={activeDisplayName || 'Pengunjung'}
-                                                    >
-                                                        <User className="size-3.5" />
-                                                    </div>
+                                                    />
                                                 )}
 
                                                 <div className={`flex flex-col max-w-[82%] sm:max-w-[70%] ${isRight ? 'items-end' : 'items-start'}`}>
@@ -1325,13 +1331,22 @@ export default function ConversationsIndex({
                                                 </div>
 
                                                 {isRight && (
-                                                    <div
-                                                        className={`flex size-7 shrink-0 items-center justify-center rounded-full text-white mb-1 shadow-2xs ${isAdmin ? 'bg-emerald-600' : 'bg-emerald-700 dark:bg-emerald-800'
-                                                            }`}
-                                                        title={isAdmin ? adminSenderName : 'Asisten AI'}
-                                                    >
-                                                        {isAdmin ? <UserCheck className="size-3.5" /> : <Bot className="size-3.5" />}
-                                                    </div>
+                                                    isAdmin ? (
+                                                        <InitialAvatar
+                                                            name={adminSenderName}
+                                                            seed={adminSenderName}
+                                                            fallback="A"
+                                                            className="size-7 text-[11px] mb-1"
+                                                            title={adminSenderName}
+                                                        />
+                                                    ) : (
+                                                        <div
+                                                            className="flex size-7 shrink-0 items-center justify-center rounded-full text-white mb-1 shadow-2xs bg-emerald-700 dark:bg-emerald-800"
+                                                            title="Asisten AI"
+                                                        >
+                                                            <Bot className="size-3.5" />
+                                                        </div>
+                                                    )
                                                 )}
                                             </div>
                                         );
