@@ -175,6 +175,8 @@ class DashboardController extends Controller
             ->with([
                 'messages' => fn ($q) => $q->orderBy('created_at', 'desc')->limit(1),
                 'takenOverBy:id,name',
+                'endedBy:id,name',
+                'latestAdminMessage.sender:id,name',
             ])
             ->latest('last_activity_at')
             ->limit(8)
@@ -188,6 +190,7 @@ class DashboardController extends Controller
                 'ended_reason' => $c->ended_reason,
                 'ended_at' => $c->ended_at?->toIso8601String(),
                 'taken_over_by_name' => $c->takenOverBy?->name,
+                'handled_by_name' => $c->resolveHandledByName(),
                 'latest_message' => $c->messages->first()?->content ?? '(Sesi baru)',
                 'last_activity_at' => $c->last_activity_at?->diffForHumans() ?? 'Baru saja',
                 'last_activity_time' => WibDate::formatCompact($c->last_activity_at),

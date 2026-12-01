@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property bool $is_waiting_admin
  * @property bool $is_archived
  * @property string|null $ended_reason
+ * @property int|null $ended_by
  * @property Carbon|null $ended_at
  * @property Carbon|null $taken_over_at
  * @property int|null $taken_over_by
@@ -34,6 +35,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Application $application
  * @property-read User|null $takenOverBy
+ * @property-read User|null $endedBy
+ * @property-read Message|null $latestAdminMessage
  * @property-read Collection<int, Message> $messages
  */
 #[Fillable([
@@ -48,6 +51,7 @@ use Illuminate\Support\Carbon;
     'is_waiting_admin',
     'is_archived',
     'ended_reason',
+    'ended_by',
     'ended_at',
     'taken_over_at',
     'taken_over_by',
@@ -103,6 +107,16 @@ class Conversation extends Model
     }
 
     /**
+     * Get the admin user who completed the conversation.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function endedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ended_by');
+    }
+
+    /**
      * Get the messages for the conversation.
      *
      * @return HasMany<Message, $this>
@@ -123,6 +137,52 @@ class Conversation extends Model
     }
 
     /**
+     * Get the latest human CS/admin message for the conversation.
+     *
+     * @return HasOne<Message, $this>
+     */
+    public function latestAdminMessage(): HasOne
+    {
+        return $this->hasOne(Message::class)->where('role', 'admin')->latestOfMany();
+    }
+
+    /**
+     * Resolve the human CS/admin name associated with completing or handling this conversation.
+     */
+    public function resolveHandledByName(): ?string
+    {
+        $endedByName = $this->relationLoaded('endedBy')
+            ? $this->endedBy?->name
+            : $this->endedBy()->value('name');
+
+        if ($endedByName) {
+            return $endedByName;
+        }
+
+        $takenOverName = $this->relationLoaded('takenOverBy')
+            ? $this->takenOverBy?->name
+            : $this->takenOverBy()->value('name');
+
+        if ($takenOverName) {
+            return $takenOverName;
+        }
+
+        $adminMessage = $this->relationLoaded('latestAdminMessage')
+            ? $this->latestAdminMessage
+            : $this->latestAdminMessage()->with('sender:id,name')->first();
+
+        if (! $adminMessage) {
+            return null;
+        }
+
+        $senderName = $adminMessage->relationLoaded('sender')
+            ? $adminMessage->sender?->name
+            : $adminMessage->sender()->value('name');
+
+        return $senderName ?? $adminMessage->sender_name;
+    }
+
+    /**
      * Mark conversation as ended by visitor ('user'), inactivity ('timeout'), or admin ('admin').
      */
     public function markAsEnded(string $reason, ?CarbonInterface $endedAt = null, ?int $timeoutMinutes = null, ?User $endedBy = null): bool
@@ -137,6 +197,7 @@ class Conversation extends Model
 
         $this->update([
             'ended_reason' => $resolvedReason,
+            'ended_by' => $endedBy?->id ?? $this->taken_over_by,
             'ended_at' => $resolvedEndedAt,
             'is_waiting_admin' => false,
         ]);

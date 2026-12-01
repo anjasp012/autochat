@@ -171,3 +171,90 @@ test('admin CS takeover and replies preserve real CS identity for audit across h
             ->where('activeConversation.messages.1.sender_name', 'Budi Santoso')
         );
 });
+
+test('ended conversations track completing CS agent and filter by agent select', function () {
+    $application = Application::factory()->create([
+        'app_id' => 'filter-cs-app',
+        'name' => 'Filter CS App',
+        'is_active' => true,
+    ]);
+
+    $csBudi = User::factory()->create([
+        'name' => 'Budi CS',
+        'role' => 'cs',
+        'is_admin' => false,
+        'assigned_application_ids' => [$application->id],
+    ]);
+
+    $csSari = User::factory()->create([
+        'name' => 'Sari CS',
+        'role' => 'cs',
+        'is_admin' => false,
+        'assigned_application_ids' => [$application->id],
+    ]);
+
+    $superAdmin = User::factory()->create([
+        'name' => 'Admin Audit',
+        'role' => 'admin',
+        'is_admin' => true,
+    ]);
+
+    $convBudi = Conversation::factory()->create([
+        'application_id' => $application->id,
+        'user_identifier' => 'player_budi',
+    ]);
+    $this->actingAs($csBudi)->post("/conversations/{$convBudi->uuid}/takeover")->assertRedirect();
+    $this->actingAs($csBudi)->post("/conversations/{$convBudi->uuid}/complete")->assertRedirect();
+
+    $convSari = Conversation::factory()->create([
+        'application_id' => $application->id,
+        'user_identifier' => 'player_sari',
+    ]);
+    $this->actingAs($csSari)->post("/conversations/{$convSari->uuid}/takeover")->assertRedirect();
+    $this->actingAs($csSari)->post("/conversations/{$convSari->uuid}/complete")->assertRedirect();
+
+    $convBot = Conversation::factory()->create([
+        'application_id' => $application->id,
+        'user_identifier' => 'player_bot',
+        'ended_reason' => 'timeout',
+        'ended_at' => now(),
+    ]);
+    $convBot->messages()->create([
+        'role' => 'assistant',
+        'content' => 'Dijawab oleh AI.',
+    ]);
+
+    $this->assertDatabaseHas('conversations', [
+        'id' => $convBudi->id,
+        'ended_reason' => 'admin',
+        'ended_by' => $csBudi->id,
+    ]);
+
+    // Filter Chat Selesai by Budi CS
+    $this->actingAs($superAdmin)
+        ->withSession(['current_app_id' => 'filter-cs-app'])
+        ->get("/conversations?status=ended&agent={$csBudi->id}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/conversations/index')
+            ->where('filters.agent', (string) $csBudi->id)
+            ->has('agents', 3)
+            ->has('conversations', 1)
+            ->where('conversations.0.uuid', $convBudi->uuid)
+            ->where('conversations.0.handled_by_name', 'Budi CS')
+            ->where('conversations.0.ended_by.name', 'Budi CS')
+        );
+
+    // Filter Chat Selesai by Bot AI only
+    $this->actingAs($superAdmin)
+        ->withSession(['current_app_id' => 'filter-cs-app'])
+        ->get('/conversations?status=ended&agent=bot')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/conversations/index')
+            ->where('filters.agent', 'bot')
+            ->has('conversations', 1)
+            ->where('conversations.0.uuid', $convBot->uuid)
+            ->where('conversations.0.handled_by_name', null)
+        );
+});

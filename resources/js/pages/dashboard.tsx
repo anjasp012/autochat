@@ -75,6 +75,7 @@ interface Props {
         ended_reason?: 'user' | 'timeout' | 'admin' | null;
         ended_at?: string | null;
         taken_over_by_name: string | null;
+        handled_by_name?: string | null;
         latest_message: string;
         last_activity_at: string;
         last_activity_time: string;
@@ -426,9 +427,16 @@ export default function Dashboard({
                                                     {conv.user_identifier || `Pengunjung #${conv.id}`}
                                                 </span>
                                                 {conv.ended_reason && (
-                                                    <span className="text-[9px] font-bold text-sky-700 dark:text-sky-300 bg-sky-500/15 px-1.5 py-0.2 rounded">
-                                                        Chat Selesai
-                                                    </span>
+                                                    <>
+                                                        <span className="text-[9px] font-bold text-sky-700 dark:text-sky-300 bg-sky-500/15 px-1.5 py-0.2 rounded">
+                                                            Chat Selesai
+                                                        </span>
+                                                        {(conv.handled_by_name || conv.taken_over_by_name) && (
+                                                            <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.2 rounded">
+                                                                {conv.handled_by_name || conv.taken_over_by_name}
+                                                            </span>
+                                                        )}
+                                                    </>
                                                 )}
                                                 {!conv.ended_reason && conv.is_waiting_admin && (
                                                     <span className="text-[9px] font-bold text-amber-600 bg-amber-500/15 px-1.5 py-0.2 rounded">

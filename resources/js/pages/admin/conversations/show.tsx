@@ -66,6 +66,11 @@ interface Conversation {
         name: string;
         email: string;
     } | null;
+    ended_by?: {
+        id: number;
+        name: string;
+    } | null;
+    handled_by_name?: string | null;
     messages: Message[];
 }
 
@@ -162,9 +167,31 @@ export default function ConversationsShow({ conversation }: Props) {
                                     {conversation.uuid}
                                 </h1>
                                 {conversation.ended_reason ? (
-                                    <Badge variant="secondary" className="gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30">
-                                        <span>Chat Selesai</span>
-                                    </Badge>
+                                    <>
+                                        <Badge variant="secondary" className="gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30">
+                                            <span>Chat Selesai</span>
+                                        </Badge>
+                                        <Badge
+                                            variant="secondary"
+                                            className={`gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-lg ${
+                                                conversation.ended_by?.name || conversation.handled_by_name || conversation.taken_over_by?.name
+                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                                    : 'bg-muted text-muted-foreground border-border'
+                                            }`}
+                                        >
+                                            {conversation.ended_by?.name || conversation.handled_by_name || conversation.taken_over_by?.name ? (
+                                                <>
+                                                    <UserCheck className="size-3.5" />
+                                                    <span>{conversation.ended_by?.name || conversation.handled_by_name || conversation.taken_over_by?.name}</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Bot className="size-3.5" />
+                                                    <span>Bot AI</span>
+                                                </>
+                                            )}
+                                        </Badge>
+                                    </>
                                 ) : conversation.is_taken_over ? (
                                     <Badge variant="secondary" className="gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30">
                                         <UserCheck className="size-3.5" />

@@ -97,10 +97,21 @@ interface ConversationItem {
         id: number;
         name: string;
     } | null;
+    ended_by?: {
+        id: number;
+        name: string;
+    } | null;
+    handled_by_name?: string | null;
 }
 
 interface ConversationDetail extends ConversationItem {
     messages: Message[];
+}
+
+interface AgentOption {
+    id: string;
+    name: string;
+    role?: string;
 }
 
 interface Counts {
@@ -115,9 +126,11 @@ interface Props {
     conversations?: ConversationItem[] | { data: ConversationItem[] };
     activeConversation?: ConversationDetail | null;
     counts?: Counts;
+    agents?: AgentOption[];
     filters?: {
         search?: string | null;
         status?: string | null;
+        agent?: string | null;
     };
     selectedApp?: {
         id: number;
@@ -132,6 +145,7 @@ export default function ConversationsIndex({
     conversations = [],
     activeConversation,
     counts = { all: 0, waiting: 0, mine: 0, bot: 0, ended: 0 },
+    agents = [],
     filters = {},
     selectedApp,
 }: Props) {
@@ -155,18 +169,35 @@ export default function ConversationsIndex({
     const [activeEndedAt, setActiveEndedAt] = useState<string | null>(
         activeConversation?.ended_at ?? null
     );
+    const [activeHandledByName, setActiveHandledByName] = useState<string | null>(
+        activeConversation?.ended_by?.name ?? activeConversation?.handled_by_name ?? activeConversation?.taken_over_by?.name ?? null
+    );
 
     useEffect(() => {
         setActiveEndedReason(activeConversation?.ended_reason ?? null);
         setActiveEndedAt(activeConversation?.ended_at ?? null);
+        setActiveHandledByName(
+            activeConversation?.ended_by?.name ??
+                activeConversation?.handled_by_name ??
+                activeConversation?.taken_over_by?.name ??
+                null
+        );
     }, [
         activeConversation?.id,
         activeConversation?.uuid,
         activeConversation?.ended_reason,
         activeConversation?.ended_at,
+        activeConversation?.ended_by?.name,
+        activeConversation?.handled_by_name,
+        activeConversation?.taken_over_by?.name,
     ]);
 
     const isEnded = Boolean(activeEndedReason);
+    const activeEndedAgent =
+        activeConversation?.ended_by?.name ||
+        activeHandledByName ||
+        activeConversation?.taken_over_by?.name ||
+        null;
     const isTakenOver = Boolean(activeConversation?.is_taken_over);
     const takenOverUserId = activeConversation?.taken_over_by?.id;
     const isTakenOverByMe = isTakenOver && takenOverUserId === currentUserId;
@@ -217,6 +248,7 @@ export default function ConversationsIndex({
 
     const [search, setSearch] = useState(filters?.search || '');
     const [currentStatus, setCurrentStatus] = useState(filters?.status || 'all');
+    const [currentAgent, setCurrentAgent] = useState(filters?.agent || 'all');
     const [convToDelete, setConvToDelete] = useState<ConversationItem | null>(null);
     const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
     const [isDeletingAll, setIsDeletingAll] = useState(false);
@@ -404,6 +436,9 @@ export default function ConversationsIndex({
                         setActiveEndedReason(data.ended_reason ?? null);
                         setActiveEndedAt(data.ended_at ?? null);
                     }
+                    if (data.handled_by_name !== undefined) {
+                        setActiveHandledByName(data.handled_by_name ?? null);
+                    }
                     if (data.messages && Array.isArray(data.messages)) {
                         setLocalMessages((prev) => {
                             let hasNew = false;
@@ -449,28 +484,33 @@ export default function ConversationsIndex({
         return () => window.removeEventListener('focus', handleFocus);
     }, []);
 
+    const buildFilterParams = (
+        overrides?: { search?: string; status?: string; agent?: string }
+    ) => {
+        const nextSearch = overrides?.search !== undefined ? overrides.search : search;
+        const nextStatus = overrides?.status !== undefined ? overrides.status : currentStatus;
+        const nextAgent = overrides?.agent !== undefined ? overrides.agent : currentAgent;
+
+        return {
+            search: nextSearch || undefined,
+            status: nextStatus !== 'all' ? nextStatus : undefined,
+            agent: nextAgent !== 'all' ? nextAgent : undefined,
+        };
+    };
+
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        router.get(
-            '/conversations',
-            {
-                search: search || undefined,
-                status: currentStatus !== 'all' ? currentStatus : undefined,
-            },
-            { preserveState: true }
-        );
+        router.get('/conversations', buildFilterParams(), { preserveState: true });
     };
 
     const handleSelectCategory = (cat: string) => {
         setCurrentStatus(cat);
-        router.get(
-            '/conversations',
-            {
-                search: search || undefined,
-                status: cat !== 'all' ? cat : undefined,
-            },
-            { preserveState: true }
-        );
+        router.get('/conversations', buildFilterParams({ status: cat }), { preserveState: true });
+    };
+
+    const handleSelectAgent = (agentVal: string) => {
+        setCurrentAgent(agentVal);
+        router.get('/conversations', buildFilterParams({ agent: agentVal }), { preserveState: true });
     };
 
     const handleSelectConversation = (conv: ConversationItem) => {
@@ -478,9 +518,7 @@ export default function ConversationsIndex({
 
         router.get(
             `/conversations/${conv.uuid}`,
-            {
-                status: currentStatus !== 'all' ? currentStatus : undefined,
-            },
+            buildFilterParams(),
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -897,29 +935,51 @@ export default function ConversationsIndex({
                             </div>
                         </div>
 
-                        {/* Search Input */}
-                        <form onSubmit={handleSearch} className="relative">
-                            <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Cari ID, pesan, atau IP..."
-                                className="pl-8 pr-7 h-8 text-xs bg-background/80 rounded-lg"
-                            />
-                            {search && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setSearch('');
-                                        router.get('/conversations', { status: currentStatus !== 'all' ? currentStatus : undefined }, { preserveState: true });
-                                    }}
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                                    title="Bersihkan Pencarian"
-                                >
-                                    <X className="size-3.5" />
-                                </button>
-                            )}
-                        </form>
+                        {/* Search Input & Agent Select Filter */}
+                        <div className="flex items-center gap-1.5">
+                            <form onSubmit={handleSearch} className="relative flex-1 min-w-0">
+                                <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                                <Input
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    placeholder="Cari ID, pesan, IP..."
+                                    className="pl-8 pr-7 h-8 text-xs bg-background/80 rounded-lg"
+                                />
+                                {search && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSearch('');
+                                            router.get(
+                                                '/conversations',
+                                                buildFilterParams({ search: '' }),
+                                                { preserveState: true }
+                                            );
+                                        }}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                        title="Bersihkan Pencarian"
+                                    >
+                                        <X className="size-3.5" />
+                                    </button>
+                                )}
+                            </form>
+
+                            <select
+                                value={currentAgent}
+                                onChange={(e) => handleSelectAgent(e.target.value)}
+                                aria-label="Filter Agen CS"
+                                title="Filter berdasarkan Agen CS / Bot"
+                                className="h-8 max-w-[125px] shrink-0 rounded-lg border border-input bg-background/80 px-2 text-[11px] font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
+                            >
+                                <option value="all">Semua Agen</option>
+                                <option value="bot">Bot AI</option>
+                                {agents.map((ag) => (
+                                    <option key={ag.id} value={ag.id}>
+                                        {ag.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
                     </div>
 
                     {/* Scrollable Conversation List */}
@@ -1002,10 +1062,26 @@ export default function ConversationsIndex({
 
                                             <div className="flex items-center justify-between gap-1">
                                                 {conv.ended_reason ? (
-                                                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 border border-sky-500/30 px-2 py-0.2 text-[10px] font-bold text-sky-700 dark:text-sky-300">
-                                                        <CheckCircle2 className="size-2.5" />
-                                                        Chat Selesai
-                                                    </span>
+                                                    <div className="flex flex-wrap items-center gap-1">
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 border border-sky-500/30 px-2 py-0.2 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                                                            <CheckCircle2 className="size-2.5" />
+                                                            Chat Selesai
+                                                        </span>
+                                                        {conv.ended_by?.name || conv.handled_by_name || conv.taken_over_by?.name ? (
+                                                            <span
+                                                                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.2 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                                                                title={`Ditangani / diselesaikan oleh ${conv.ended_by?.name || conv.handled_by_name || conv.taken_over_by?.name}`}
+                                                            >
+                                                                <UserCheck className="size-2.5" />
+                                                                {conv.ended_by?.name || conv.handled_by_name || conv.taken_over_by?.name}
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-flex items-center gap-1 rounded-full bg-muted border border-border px-2 py-0.2 text-[10px] font-medium text-muted-foreground">
+                                                                <Bot className="size-2.5" />
+                                                                Bot AI
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 ) : hasUnreadAdminMessage ? (
                                                     <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 border border-rose-500/30 px-2 py-0.2 text-[10px] font-bold text-rose-600 dark:text-rose-400">
                                                         <span className="size-1.5 rounded-full bg-rose-500 animate-pulse" />
@@ -1049,7 +1125,7 @@ export default function ConversationsIndex({
                                 <div className="flex items-center gap-2.5 min-w-0">
                                     <button
                                         type="button"
-                                        onClick={() => router.get('/conversations', { status: currentStatus !== 'all' ? currentStatus : undefined }, { preserveState: true })}
+                                        onClick={() => router.get('/conversations', buildFilterParams(), { preserveState: true })}
                                         className="sm:hidden flex size-8 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground hover:text-foreground cursor-pointer shadow-2xs"
                                         title="Kembali ke Daftar Chat"
                                     >
@@ -1067,10 +1143,23 @@ export default function ConversationsIndex({
                                                 <span className="text-xs font-mono font-normal text-muted-foreground">({activeConversation.uuid.substring(0, 8)}...)</span>
                                             </span>
                                             {activeEndedReason ? (
-                                                <Badge variant="secondary" className="text-[10px] bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 gap-1 px-1.5 py-0 h-4.5">
-                                                    <CheckCircle2 className="size-2.5" />
-                                                    Chat Selesai
-                                                </Badge>
+                                                <div className="flex items-center gap-1.5">
+                                                    <Badge variant="secondary" className="text-[10px] bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 gap-1 px-1.5 py-0 h-4.5">
+                                                        <CheckCircle2 className="size-2.5" />
+                                                        Chat Selesai
+                                                    </Badge>
+                                                    {activeEndedAgent ? (
+                                                        <Badge variant="secondary" className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 gap-1 px-1.5 py-0 h-4.5">
+                                                            <UserCheck className="size-2.5" />
+                                                            {activeEndedAgent}
+                                                        </Badge>
+                                                    ) : (
+                                                        <Badge variant="secondary" className="text-[10px] bg-muted text-muted-foreground border-border gap-1 px-1.5 py-0 h-4.5">
+                                                            <Bot className="size-2.5" />
+                                                            Bot AI
+                                                        </Badge>
+                                                    )}
+                                                </div>
                                             ) : activeConversation.is_taken_over ? (
                                                 <Badge variant="secondary" className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 gap-1 px-1.5 py-0 h-4.5">
                                                     <UserCheck className="size-2.5" />
@@ -1366,10 +1455,16 @@ export default function ConversationsIndex({
                                             <CheckCircle2 className="size-4 text-sky-600 dark:text-sky-400 shrink-0" />
                                             <span className="text-[11px] leading-snug">
                                                 {activeEndedReason === 'user'
-                                                    ? 'Chat Selesai — Diakhiri oleh pengunjung.'
+                                                    ? 'Chat Selesai — Diakhiri oleh pengunjung'
                                                     : activeEndedReason === 'admin'
-                                                        ? 'Chat Selesai — Ditandai selesai oleh Admin.'
-                                                        : 'Chat Selesai — Berakhir otomatis karena batas waktu.'}
+                                                        ? `Chat Selesai — Ditandai selesai oleh ${activeEndedAgent || 'Admin CS'}`
+                                                        : 'Chat Selesai — Berakhir otomatis karena batas waktu'}
+                                                {activeEndedReason !== 'admin' && activeEndedAgent && (
+                                                    <span className="ml-1 font-semibold">
+                                                        (CS: {activeEndedAgent})
+                                                    </span>
+                                                )}
+                                                .
                                                 {activeEndedAt && (
                                                     <span className="ml-1.5 font-mono opacity-80">
                                                         ({formatWibDateTime(activeEndedAt)})

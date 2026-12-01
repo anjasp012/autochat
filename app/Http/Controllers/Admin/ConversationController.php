@@ -9,6 +9,7 @@ use App\Models\Application;
 use App\Models\BotEscalation;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\User;
 use App\Support\WibDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -47,6 +48,7 @@ class ConversationController extends Controller
 
         $search = $request->query('search');
         $status = $request->query('status'); // 'taken_over', 'ai', 'all'
+        $agent = $request->query('agent'); // 'all', 'bot', or numeric user ID
 
         // Ambil aplikasi yang sedang dipilih di sidebar / session
         $sessionAppId = $request->session()->get('current_app_id');
@@ -85,7 +87,9 @@ class ConversationController extends Controller
             ->with([
                 'application:id,app_id,name',
                 'takenOverBy:id,name',
+                'endedBy:id,name',
                 'latestMessage.sender:id,name',
+                'latestAdminMessage.sender:id,name',
             ])
             ->withCount('messages')
             ->when($search, function ($query, $search) {
@@ -101,6 +105,19 @@ class ConversationController extends Controller
             ->when($status === 'bot' || $status === 'ai', fn ($q) => $q->whereNull('ended_reason')->where('is_taken_over', false))
             ->when($status === 'ended', fn ($q) => $q->whereNotNull('ended_reason'))
             ->when($status === 'taken_over', fn ($q) => $q->where('is_taken_over', true))
+            ->when($agent === 'bot', function ($q) {
+                $q->whereNull('ended_by')
+                    ->whereNull('taken_over_by')
+                    ->whereDoesntHave('messages', fn ($mq) => $mq->where('role', 'admin'));
+            })
+            ->when($agent && is_numeric($agent), function ($q) use ($agent) {
+                $agentId = (int) $agent;
+                $q->where(function ($sub) use ($agentId) {
+                    $sub->where('ended_by', $agentId)
+                        ->orWhere('taken_over_by', $agentId)
+                        ->orWhereHas('messages', fn ($mq) => $mq->where('role', 'admin')->where('user_id', $agentId));
+                });
+            })
             ->orderBy('last_activity_at', 'desc')
             ->get()
             ->map(function ($c) {
@@ -128,8 +145,41 @@ class ConversationController extends Controller
                     }
                 }
 
+                $c->setAttribute('handled_by_name', $c->resolveHandledByName());
+
                 return $c;
             });
+
+        $historicalAgentIds = (clone $baseQuery)
+            ->where(function ($q) {
+                $q->whereNotNull('ended_by')->orWhereNotNull('taken_over_by');
+            })
+            ->get(['ended_by', 'taken_over_by'])
+            ->flatMap(fn (Conversation $c) => [$c->ended_by, $c->taken_over_by])
+            ->merge(
+                Message::query()
+                    ->whereIn('conversation_id', (clone $baseQuery)->select('id'))
+                    ->where('role', 'admin')
+                    ->whereNotNull('user_id')
+                    ->distinct()
+                    ->pluck('user_id')
+            )
+            ->filter()
+            ->unique()
+            ->all();
+
+        $agents = $currentApp
+            ? User::query()
+                ->orderBy('name')
+                ->get(['id', 'name', 'role', 'is_admin', 'assigned_application_ids'])
+                ->filter(fn (User $u) => $u->canAccessApplication($currentApp->id) || in_array($u->id, $historicalAgentIds, true))
+                ->map(fn (User $u) => [
+                    'id' => (string) $u->id,
+                    'name' => $u->name,
+                    'role' => $u->role,
+                ])
+                ->values()
+            : collect();
 
         // Default ke percakapan pertama jika tidak ditentukan
         if (! $activeConversation && $conversations->isNotEmpty()) {
@@ -163,17 +213,22 @@ class ConversationController extends Controller
             $activeConversation->load([
                 'application:id,app_id,name,is_active',
                 'takenOverBy:id,name,email',
+                'endedBy:id,name',
+                'latestAdminMessage.sender:id,name',
                 'messages' => fn ($q) => $q->with('sender:id,name')->orderBy('created_at', 'asc'),
             ]);
+            $activeConversation->setAttribute('handled_by_name', $activeConversation->resolveHandledByName());
         }
 
         return Inertia::render('admin/conversations/index', [
             'conversations' => $conversations,
             'activeConversation' => $activeConversation,
             'counts' => $counts,
+            'agents' => $agents,
             'filters' => [
                 'search' => $search,
                 'status' => $status ?: 'all',
+                'agent' => $agent ?: 'all',
             ],
             'selectedApp' => $currentApp ? [
                 'id' => $currentApp->id,
@@ -280,7 +335,7 @@ class ConversationController extends Controller
         $this->authorizeConversationAccess($request, $conversation);
         $conversation->syncTimeoutStatus();
 
-        $conversation->loadMissing('takenOverBy:id,name');
+        $conversation->loadMissing(['takenOverBy:id,name', 'endedBy:id,name', 'latestAdminMessage.sender:id,name']);
 
         $messages = $conversation->messages()
             ->with('sender:id,name')
@@ -304,6 +359,11 @@ class ConversationController extends Controller
             'is_waiting_admin' => (bool) $conversation->is_waiting_admin,
             'ended_reason' => $conversation->ended_reason,
             'ended_at' => $conversation->ended_at?->toIso8601String(),
+            'ended_by' => $conversation->endedBy ? [
+                'id' => $conversation->endedBy->id,
+                'name' => $conversation->endedBy->name,
+            ] : null,
+            'handled_by_name' => $conversation->resolveHandledByName(),
             'taken_over_by' => $conversation->takenOverBy ? [
                 'id' => $conversation->takenOverBy->id,
                 'name' => $conversation->takenOverBy->name,
