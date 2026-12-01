@@ -20,7 +20,7 @@ test('WibDate formats UTC timestamps into Indonesian day date and WIB timezone',
         ->toBe('Sel, 01 Des • 13:48 WIB');
 });
 
-test('public chat send and session endpoints return WIB timestamps and real CS sender names', function () {
+test('public chat send and session endpoints return WIB timestamps without exposing real CS names', function () {
     $application = Application::factory()->create([
         'app_id' => 'live-wib-app',
         'name' => 'App WIB',
@@ -59,8 +59,12 @@ test('public chat send and session endpoints return WIB timestamps and real CS s
     $conversation = Conversation::where('uuid', $uuid)->firstOrFail();
 
     $this->actingAs($csAgent)
+        ->post("/conversations/{$conversation->uuid}/takeover")
+        ->assertRedirect();
+
+    $this->actingAs($csAgent)
         ->postJson("/conversations/{$conversation->uuid}/reply", [
-            'message' => 'Halo, saya Rina siap membantu.',
+            'message' => 'Halo, saya siap membantu.',
         ])
         ->assertOk()
         ->assertJsonPath('message.sender_name', 'Rina Kartika');
@@ -74,11 +78,13 @@ test('public chat send and session endpoints return WIB timestamps and real CS s
     foreach ($messages as $msg) {
         expect($msg['created_at'])->toMatch($wibPattern);
         expect($msg['created_at'])->not->toContain('T');
+        expect($msg)->not->toHaveKey('sender_name');
     }
 
-    $adminMsg = $messages->firstWhere('role', 'admin');
-    expect($adminMsg)->not->toBeNull();
-    expect($adminMsg['sender_name'])->toBe('Rina Kartika');
+    $takeoverNotice = $messages->firstWhere('role', 'system');
+    expect($takeoverNotice)->not->toBeNull();
+    expect($takeoverNotice['content'])->toBe('Percakapan telah diambil alih oleh Admin CS.');
+    expect($takeoverNotice['content'])->not->toContain('Rina Kartika');
 });
 
 test('admin CS takeover and replies preserve real CS identity for audit across handoffs and broadcasts', function () {
@@ -115,7 +121,7 @@ test('admin CS takeover and replies preserve real CS identity for audit across h
         'role' => 'system',
         'user_id' => $csOne->id,
         'sender_name' => 'Budi Santoso',
-        'content' => 'Percakapan telah diambil alih oleh Budi Santoso.',
+        'content' => 'Percakapan telah diambil alih oleh Admin CS.',
     ]);
 
     $replyResponse = $this->actingAs($csOne)
@@ -147,13 +153,14 @@ test('admin CS takeover and replies preserve real CS identity for audit across h
         'role' => 'system',
         'user_id' => $csOne->id,
         'sender_name' => 'Budi Santoso',
-        'content' => 'Percakapan telah dialihkan kembali ke asisten otomatis oleh Budi Santoso.',
+        'content' => 'Percakapan telah dialihkan kembali ke asisten otomatis.',
     ]);
 
     // Auditor fetches conversation messages JSON & Inertia detail page
     $this->actingAs($superAdmin)
         ->getJson("/conversations/{$conversation->uuid}/messages")
         ->assertOk()
+        ->assertJsonPath('messages.0.sender_name', 'Budi Santoso')
         ->assertJsonPath('messages.1.sender_name', 'Budi Santoso');
 
     $this->actingAs($superAdmin)

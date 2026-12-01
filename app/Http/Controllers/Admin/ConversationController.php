@@ -229,7 +229,7 @@ class ConversationController extends Controller
             'user_id' => $user?->id,
             'sender_name' => $csName,
             'role' => 'system',
-            'content' => "Percakapan telah diambil alih oleh {$csName}.",
+            'content' => 'Percakapan telah diambil alih oleh Admin CS.',
         ]);
 
         MessageSent::safeDispatch($systemMessage);
@@ -264,7 +264,7 @@ class ConversationController extends Controller
             'user_id' => $user?->id,
             'sender_name' => $csName,
             'role' => 'system',
-            'content' => "Percakapan telah dialihkan kembali ke asisten otomatis oleh {$csName}.",
+            'content' => 'Percakapan telah dialihkan kembali ke asisten otomatis.',
         ]);
 
         MessageSent::safeDispatch($systemMessage);

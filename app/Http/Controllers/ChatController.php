@@ -107,13 +107,10 @@ class ChatController extends Controller
             ]);
         }
 
-        $conversation->loadMissing('takenOverBy:id,name');
-
         $messages = $conversation->messages()
-            ->with('sender:id,name')
             ->orderBy('created_at', 'asc')
-            ->get(['id', 'user_id', 'sender_name', 'role', 'content', 'media_url', 'media_type', 'created_at'])
-            ->map(fn (Message $m) => $this->formatMessagePayload($m, $conversation));
+            ->get(['id', 'role', 'content', 'media_url', 'media_type', 'created_at'])
+            ->map(fn (Message $m) => $this->formatMessagePayload($m));
 
         return response()->json([
             'exists' => true,
@@ -595,17 +592,11 @@ class ChatController extends Controller
      *
      * @return array<string, string|null>
      */
-    private function formatMessagePayload(Message $message, ?Conversation $conversation = null): array
+    private function formatMessagePayload(Message $message): array
     {
-        $resolvedConversation = $conversation ?? ($message->relationLoaded('conversation') ? $message->conversation : null);
-        $senderName = ($message->relationLoaded('sender') ? $message->sender?->name : null)
-            ?? $message->sender_name
-            ?? ($message->role === 'admin' ? $resolvedConversation?->takenOverBy?->name : null);
-
         return [
             'id' => (string) $message->id,
             'role' => $message->role,
-            'sender_name' => $senderName,
             'content' => $message->content,
             'media_url' => $message->media_url,
             'media_type' => $message->media_type,

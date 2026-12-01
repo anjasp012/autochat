@@ -449,7 +449,6 @@ export default function ChatShow({
                         {
                             id: String(event.id),
                             role: event.role,
-                            sender_name: event.sender_name || undefined,
                             content: event.content,
                             media_url: event.media_url,
                             media_type: event.media_type,
@@ -747,7 +746,6 @@ export default function ChatShow({
                         {
                             id: astId,
                             role: data.assistant_message.role,
-                            sender_name: data.assistant_message.sender_name || undefined,
                             content: data.assistant_message.content,
                             media_url: data.assistant_message.media_url,
                             media_type: data.assistant_message.media_type,
@@ -1229,7 +1227,7 @@ export default function ChatShow({
                                                         <div className="relative size-8 shrink-0 rounded-full overflow-hidden border border-neutral-200 shadow-2xs bg-amber-100 flex items-center justify-center">
                                                             <img
                                                                 src={csAvatarUrl}
-                                                                alt={msg.role === 'admin' && msg.sender_name ? msg.sender_name : csAgentName}
+                                                                alt={csAgentName}
                                                                 className="size-full object-cover"
                                                                 onError={(e) => {
                                                                     (e.target as any).src = '/images/avatars/cs-1.png';
@@ -1244,7 +1242,7 @@ export default function ChatShow({
                                                             }`}
                                                     >
                                                         <span className="text-[11px] font-bold text-neutral-600 px-1">
-                                                            {isUser ? 'Anda' : msg.role === 'admin' && msg.sender_name ? msg.sender_name : csAgentName}
+                                                            {isUser ? 'Anda' : csAgentName}
                                                         </span>
 
                                                         {formType && (

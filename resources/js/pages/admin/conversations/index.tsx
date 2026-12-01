@@ -1177,6 +1177,7 @@ export default function ConversationsIndex({
                                             const isTimeoutEndedMsg = msg.content.includes('batas waktu');
                                             const isAdminEndedMsg = msg.content.includes('ditandai selesai');
                                             const isCompletedMsg = isUserEndedMsg || isTimeoutEndedMsg || isAdminEndedMsg;
+                                            const systemActor = msg.sender?.name || msg.sender_name;
                                             return (
                                                 <div key={msg.id} className="flex justify-center my-3">
                                                     <span
@@ -1189,7 +1190,10 @@ export default function ConversationsIndex({
                                                         {isUserEndedMsg && <LogOut className="size-3 shrink-0" />}
                                                         {isTimeoutEndedMsg && <TimerOff className="size-3 shrink-0" />}
                                                         {isAdminEndedMsg && <CheckCircle2 className="size-3 shrink-0" />}
-                                                        <span>{msg.content}</span>
+                                                        <span>
+                                                            {msg.content}
+                                                            {systemActor ? ` (${systemActor})` : ''}
+                                                        </span>
                                                     </span>
                                                 </div>
                                             );

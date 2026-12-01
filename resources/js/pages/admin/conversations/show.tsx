@@ -234,10 +234,12 @@ export default function ConversationsShow({ conversation }: Props) {
                         ) : (
                             conversation.messages.map((msg) => {
                                 if (msg.role === 'system') {
+                                    const systemActor = msg.sender?.name || msg.sender_name;
                                     return (
                                         <div key={msg.id} className="flex justify-center my-3">
                                             <span className="rounded-full bg-muted/80 px-3 py-1 text-[11px] font-medium text-muted-foreground border border-border">
                                                 {msg.content}
+                                                {systemActor ? ` (${systemActor})` : ''}
                                             </span>
                                         </div>
                                     );
