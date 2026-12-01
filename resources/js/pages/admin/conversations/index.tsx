@@ -40,10 +40,17 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { echo } from '@/echo';
+import { formatCurrentWibDateTime, formatWibDateTime } from '@/lib/datetime';
 
 interface Message {
     id: number | string;
     conversation_id?: number;
+    user_id?: number | null;
+    sender_name?: string | null;
+    sender?: {
+        id: number;
+        name: string;
+    } | null;
     role: 'user' | 'assistant' | 'admin' | 'system';
     content: string;
     media_url?: string | null;
@@ -72,14 +79,14 @@ interface ConversationItem {
         id: number;
         content: string;
         role: string;
+        sender_name?: string | null;
+        sender?: {
+            id: number;
+            name: string;
+        } | null;
         created_at: string;
     } | null;
-    messages?: {
-        id: number;
-        content: string;
-        role: string;
-        created_at: string;
-    }[];
+    messages?: Message[];
     application?: {
         id: number;
         app_id: string;
@@ -119,28 +126,6 @@ interface Props {
         canned_responses?: CannedResponse[];
     } | null;
 }
-
-const formatWibDateTime = (dateStr?: string | null) => {
-    if (!dateStr) return '-';
-    try {
-        const d = new Date(dateStr);
-        if (isNaN(d.getTime())) return dateStr;
-        return (
-            new Intl.DateTimeFormat('id-ID', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false,
-                timeZone: 'Asia/Jakarta',
-            }).format(d) + ' WIB'
-        );
-    } catch {
-        return dateStr;
-    }
-};
 
 export default function ConversationsIndex({
     conversations = [],
@@ -354,9 +339,12 @@ export default function ConversationsIndex({
                     next[tempIndex] = {
                         ...next[tempIndex],
                         id: Number(event.id) || event.id,
+                        sender_name: event.sender_name || next[tempIndex].sender_name,
                         media_url: event.media_url || next[tempIndex].media_url,
                         media_type: event.media_type || next[tempIndex].media_type,
-                        created_at: event.created_at || next[tempIndex].created_at,
+                        created_at: event.created_at
+                            ? formatWibDateTime(event.created_at)
+                            : next[tempIndex].created_at,
                         status: 'sent',
                     };
                     return next;
@@ -368,11 +356,14 @@ export default function ConversationsIndex({
                         id: Number(event.id) || Date.now(),
                         conversation_id: activeConversation.id,
                         role: event.role,
+                        sender_name: event.sender_name || null,
                         content: event.content,
                         media_url: event.media_url,
                         media_type: event.media_type,
                         tokens_used: 0,
-                        created_at: event.created_at || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                        created_at: event.created_at
+                            ? formatWibDateTime(event.created_at)
+                            : formatCurrentWibDateTime(),
                         status: 'sent',
                     },
                 ];
@@ -657,13 +648,15 @@ export default function ConversationsIndex({
                 : 'image'
             : null;
         const sentContent = preparedMessage || (tempMediaType === 'video' ? '[Video]' : '[Gambar]');
-        const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const timeNow = formatCurrentWibDateTime();
+        const currentAdminName = auth?.user?.name || activeConversation.taken_over_by?.name || 'Admin CS';
 
         // Optimistic append immediately to localMessages
         const optimisticMsg: Message = {
             id: tempId,
             conversation_id: activeConversation.id,
             role: 'admin',
+            sender_name: currentAdminName,
             content: sentContent,
             media_url: tempMediaUrl,
             media_type: tempMediaType,
@@ -987,28 +980,19 @@ export default function ConversationsIndex({
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center justify-between gap-1 mb-0.5">
                                                 <span className="text-xs font-bold truncate text-foreground flex items-center gap-1.5">
-                                                    <span>{displayName}</span>
-                                                    <span className="font-mono text-[10px] text-muted-foreground font-normal opacity-70">
+                                                    <span className="truncate">{displayName}</span>
+                                                    <span className="font-mono text-[10px] text-muted-foreground font-normal opacity-70 shrink-0">
                                                         ({conv.uuid.substring(0, 6)})
                                                     </span>
                                                 </span>
-                                                <span className="text-[10px] text-muted-foreground shrink-0 font-mono">
-                                                    {(() => {
-                                                        if (!conv.last_activity_at) return '';
-                                                        try {
-                                                            const d = new Date(conv.last_activity_at);
-                                                            if (isNaN(d.getTime())) return conv.last_activity_at;
-                                                            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                                                        } catch {
-                                                            return conv.last_activity_at;
-                                                        }
-                                                    })()}
+                                                <span className="text-[10px] text-muted-foreground shrink-0 font-mono whitespace-nowrap">
+                                                    {formatWibDateTime(conv.last_activity_at, true)}
                                                 </span>
                                             </div>
 
                                             <p className={`text-xs line-clamp-1 mb-1.5 leading-snug ${hasUnreadAdminMessage ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
                                                 {latestMessageObj?.role === 'admin'
-                                                    ? `Anda: ${latestMsg}`
+                                                    ? `${latestMessageObj.sender?.name || latestMessageObj.sender_name || conv.taken_over_by?.name || 'Admin CS'}: ${latestMsg}`
                                                     : latestMsg || '(Sesi percakapan baru)'}
                                             </p>
 
@@ -1210,6 +1194,11 @@ export default function ConversationsIndex({
                                         const isAssistant = msg.role === 'assistant';
                                         // Di CMS Admin: Pengunjung di KIRI, Admin & AI di KANAN!
                                         const isRight = isAdmin || isAssistant;
+                                        const adminSenderName =
+                                            msg.sender?.name ||
+                                            msg.sender_name ||
+                                            activeConversation.taken_over_by?.name ||
+                                            'Admin CS';
 
                                         return (
                                             <div
@@ -1230,7 +1219,7 @@ export default function ConversationsIndex({
                                                         {isAdmin ? (
                                                             <>
                                                                 <UserCheck className="size-3 text-emerald-600 dark:text-emerald-400" />
-                                                                <span>Anda (Admin CS)</span>
+                                                                <span>{adminSenderName}</span>
                                                             </>
                                                         ) : isAssistant ? (
                                                             <>
@@ -1316,7 +1305,7 @@ export default function ConversationsIndex({
                                                         className={`text-[10px] text-muted-foreground mt-1 px-1 font-mono flex items-center gap-1 ${isRight ? 'justify-end' : 'justify-start'
                                                             }`}
                                                     >
-                                                        <span>{msg.created_at || ''}</span>
+                                                        <span>{msg.created_at ? formatWibDateTime(msg.created_at) : ''}</span>
                                                         {isRight && (
                                                             msg.status === 'sending' ? (
                                                                 <span className="flex items-center gap-0.5 text-amber-500 font-medium">
@@ -1339,7 +1328,7 @@ export default function ConversationsIndex({
                                                     <div
                                                         className={`flex size-7 shrink-0 items-center justify-center rounded-full text-white mb-1 shadow-2xs ${isAdmin ? 'bg-emerald-600' : 'bg-emerald-700 dark:bg-emerald-800'
                                                             }`}
-                                                        title={isAdmin ? 'Anda (Admin CS)' : 'Asisten AI'}
+                                                        title={isAdmin ? adminSenderName : 'Asisten AI'}
                                                     >
                                                         {isAdmin ? <UserCheck className="size-3.5" /> : <Bot className="size-3.5" />}
                                                     </div>

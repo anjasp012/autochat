@@ -8,6 +8,7 @@ use App\Models\BotEscalation;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
+use App\Support\WibDate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -167,7 +168,7 @@ class DashboardController extends Controller
                 'message' => $e->message,
                 'is_read' => (bool) $e->is_read,
                 'created_at' => $e->created_at?->diffForHumans() ?? 'Baru saja',
-                'created_at_time' => $e->created_at?->format('H:i') ?? '',
+                'created_at_time' => WibDate::formatCompact($e->created_at),
             ]);
 
         $recentConversations = (clone $appQuery)
@@ -189,7 +190,7 @@ class DashboardController extends Controller
                 'taken_over_by_name' => $c->takenOverBy?->name,
                 'latest_message' => $c->messages->first()?->content ?? '(Sesi baru)',
                 'last_activity_at' => $c->last_activity_at?->diffForHumans() ?? 'Baru saja',
-                'last_activity_time' => $c->last_activity_at?->format('H:i') ?? '',
+                'last_activity_time' => WibDate::formatCompact($c->last_activity_at),
             ]);
 
         return Inertia::render('dashboard', [

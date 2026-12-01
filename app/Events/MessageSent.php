@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\Message;
+use App\Support\WibDate;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -19,7 +20,7 @@ class MessageSent implements ShouldBroadcastNow
      */
     public function __construct(public Message $message)
     {
-        $this->message->loadMissing(['conversation.application']);
+        $this->message->loadMissing(['conversation.application', 'conversation.takenOverBy', 'sender']);
     }
 
     /**
@@ -68,21 +69,27 @@ class MessageSent implements ShouldBroadcastNow
      */
     public function broadcastWith(): array
     {
+        $conversation = $this->message->conversation;
+        $senderName = $this->message->sender?->name
+            ?? $this->message->sender_name
+            ?? ($this->message->role === 'admin' ? $conversation->takenOverBy?->name : null);
+
         return [
             'id' => $this->message->id,
             'role' => $this->message->role,
+            'sender_name' => $senderName,
             'content' => $this->message->content,
             'media_url' => $this->message->media_url,
             'media_type' => $this->message->media_type,
-            'created_at' => $this->message->created_at?->format('H:i') ?? now()->format('H:i'),
-            'conversation_uuid' => $this->message->conversation->uuid,
-            'application_app_id' => $this->message->conversation->application?->app_id,
-            'is_taken_over' => (bool) $this->message->conversation->is_taken_over,
-            'is_waiting_admin' => (bool) $this->message->conversation->is_waiting_admin,
-            'taken_over_by' => $this->message->conversation->taken_over_by,
-            'is_archived' => (bool) $this->message->conversation->is_archived,
-            'ended_reason' => $this->message->conversation->ended_reason,
-            'ended_at' => $this->message->conversation->ended_at?->toIso8601String(),
+            'created_at' => WibDate::formatDateTime($this->message->created_at ?? now()),
+            'conversation_uuid' => $conversation->uuid,
+            'application_app_id' => $conversation->application?->app_id,
+            'is_taken_over' => (bool) $conversation->is_taken_over,
+            'is_waiting_admin' => (bool) $conversation->is_waiting_admin,
+            'taken_over_by' => $conversation->taken_over_by,
+            'is_archived' => (bool) $conversation->is_archived,
+            'ended_reason' => $conversation->ended_reason,
+            'ended_at' => $conversation->ended_at?->toIso8601String(),
         ];
     }
 }

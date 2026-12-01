@@ -29,6 +29,7 @@ import InChatForm from '@/components/in-chat-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { echo } from '@/echo';
+import { formatCurrentWibDateTime, formatWibDateTime } from '@/lib/datetime';
 import {
     DEFAULT_CHAT_TEMPLATES,
     PRESET_AVATARS,
@@ -38,6 +39,7 @@ import {
 interface ChatMessage {
     id: string;
     role: 'user' | 'assistant' | 'admin' | 'system';
+    sender_name?: string | null;
     content: string;
     media_url?: string | null;
     media_type?: 'image' | 'video' | null;
@@ -446,10 +448,13 @@ export default function ChatShow({
                         {
                             id: String(event.id),
                             role: event.role,
+                            sender_name: event.sender_name || undefined,
                             content: event.content,
                             media_url: event.media_url,
                             media_type: event.media_type,
-                            created_at: event.created_at,
+                            created_at: event.created_at
+                                ? formatWibDateTime(event.created_at)
+                                : formatCurrentWibDateTime(),
                             status: 'sent',
                         },
                     ];
@@ -600,10 +605,7 @@ export default function ChatShow({
             return;
         }
 
-        const nowFormatted = new Date().toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-        });
+        const nowFormatted = formatCurrentWibDateTime();
 
         const tempUserMsgId = `temp-${Date.now()}`;
         const tempMediaUrl = selectedFile ? URL.createObjectURL(selectedFile) : null;
@@ -718,7 +720,9 @@ export default function ChatShow({
                                   id: String(data.user_message.id),
                                   media_url: data.user_message.media_url || m.media_url,
                                   media_type: data.user_message.media_type || m.media_type,
-                                  created_at: data.user_message.created_at || m.created_at,
+                                  created_at: data.user_message.created_at
+                                      ? formatWibDateTime(data.user_message.created_at)
+                                      : m.created_at,
                                   status: 'sent',
                               }
                             : m
@@ -742,10 +746,13 @@ export default function ChatShow({
                         {
                             id: astId,
                             role: data.assistant_message.role,
+                            sender_name: data.assistant_message.sender_name || undefined,
                             content: data.assistant_message.content,
                             media_url: data.assistant_message.media_url,
                             media_type: data.assistant_message.media_type,
-                            created_at: data.assistant_message.created_at,
+                            created_at: data.assistant_message.created_at
+                                ? formatWibDateTime(data.assistant_message.created_at)
+                                : formatCurrentWibDateTime(),
                             status: 'sent',
                         },
                     ];
@@ -1217,7 +1224,7 @@ export default function ChatShow({
                                                         <div className="relative size-8 shrink-0 rounded-full overflow-hidden border border-neutral-200 shadow-2xs bg-amber-100 flex items-center justify-center">
                                                             <img
                                                                 src={csAvatarUrl}
-                                                                alt={csAgentName}
+                                                                alt={msg.role === 'admin' && msg.sender_name ? msg.sender_name : csAgentName}
                                                                 className="size-full object-cover"
                                                                 onError={(e) => {
                                                                     (e.target as any).src = '/images/avatars/cs-1.png';
@@ -1232,7 +1239,7 @@ export default function ChatShow({
                                                             }`}
                                                     >
                                                         <span className="text-[11px] font-bold text-neutral-600 px-1">
-                                                            {isUser ? 'Anda' : csAgentName}
+                                                            {isUser ? 'Anda' : msg.role === 'admin' && msg.sender_name ? msg.sender_name : csAgentName}
                                                         </span>
 
                                                         {formType && (
@@ -1344,8 +1351,8 @@ export default function ChatShow({
                                                         )}
 
                                                         {/* Status & Timestamp */}
-                                                        <div className={`flex items-center gap-1 text-[9px] px-1 ${isUser ? 'justify-end text-neutral-400' : 'text-neutral-400'}`}>
-                                                            {msg.created_at && <span>{msg.created_at}</span>}
+                                                        <div className={`flex items-center gap-1.5 text-[10px] px-1 ${isUser ? 'justify-end text-neutral-500' : 'text-neutral-500'}`}>
+                                                            {msg.created_at && <span>{formatWibDateTime(msg.created_at)}</span>}
                                                             {isUser && (
                                                                 msg.status === 'sending' ? (
                                                                     <span className="flex items-center gap-0.5 text-amber-500 font-medium">

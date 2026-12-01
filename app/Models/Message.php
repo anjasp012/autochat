@@ -12,15 +12,20 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $conversation_id
+ * @property int|null $user_id
+ * @property string|null $sender_name
  * @property string $role
  * @property string $content
  * @property int $tokens_used
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Conversation $conversation
+ * @property-read User|null $sender
  */
 #[Fillable([
     'conversation_id',
+    'user_id',
+    'sender_name',
     'role',
     'content',
     'media_url',
@@ -52,5 +57,15 @@ class Message extends Model
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(Conversation::class);
+    }
+
+    /**
+     * Get the admin/CS user who sent the message, if applicable.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function sender(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

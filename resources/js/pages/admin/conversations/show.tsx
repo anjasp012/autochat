@@ -25,11 +25,17 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { formatWibDateTime } from '@/lib/datetime';
 
 interface Message {
     id: number;
     conversation_id: number;
-    role: 'user' | 'assistant' | 'system';
+    sender_name?: string | null;
+    sender?: {
+        id: number;
+        name: string;
+    } | null;
+    role: 'user' | 'assistant' | 'admin' | 'system';
     content: string;
     tokens_used: number;
     created_at: string;
@@ -174,7 +180,7 @@ export default function ConversationsShow({ conversation }: Props) {
                                 <span>Bot: <strong className="text-foreground font-sans">{conversation.application?.name}</strong></span>
                                 <span>IP: {conversation.ip_address || 'Tidak tercatat'}</span>
                                 <span>Pesan: {conversation.messages?.length || 0}</span>
-                                <span>Aktivitas: {conversation.last_activity_at}</span>
+                                <span>Aktivitas: {formatWibDateTime(conversation.last_activity_at)}</span>
                             </div>
                         </div>
                     </div>
@@ -263,11 +269,15 @@ export default function ConversationsShow({ conversation }: Props) {
                                         <div className={`flex flex-col gap-1 min-w-0 ${isRight ? 'items-end' : 'items-start'}`}>
                                             <div className="flex items-center gap-2 text-[11px] text-muted-foreground px-1">
                                                 <span className="font-semibold text-foreground flex items-center gap-1">
-                                                    {isAdmin ? 'Anda (Admin CS)' : isAssistant ? 'Asisten AI' : 'Pengunjung'}
+                                                    {isAdmin
+                                                        ? msg.sender?.name || msg.sender_name || conversation.taken_over_by?.name || 'Admin CS'
+                                                        : isAssistant
+                                                          ? 'Asisten AI'
+                                                          : 'Pengunjung'}
                                                 </span>
                                                 <span className="flex items-center gap-1 font-mono text-[10px]">
                                                     <Clock className="size-2.5" />
-                                                    {msg.created_at}
+                                                    {formatWibDateTime(msg.created_at)}
                                                 </span>
                                             </div>
 

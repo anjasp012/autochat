@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\BotEscalation;
 use App\Models\Conversation;
+use App\Support\WibDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -36,7 +37,7 @@ class NotificationController extends Controller
                 'message' => $item->message,
                 'is_read' => (bool) $item->is_read,
                 'created_at' => $item->created_at?->diffForHumans() ?? 'Baru saja',
-                'created_at_time' => $item->created_at?->format('H:i') ?? '',
+                'created_at_time' => WibDate::formatCompact($item->created_at),
             ]);
 
         $counts = Conversation::countUnreadAttentionForUser($user);

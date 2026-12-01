@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Application;
 use App\Models\BotEscalation;
 use App\Models\Conversation;
+use App\Support\WibDate;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -140,7 +141,7 @@ class HandleInertiaRequests extends Middleware
                         'is_read' => (bool) $e->is_read,
                         'is_resolved' => (bool) $e->is_resolved,
                         'created_at' => $e->created_at?->diffForHumans() ?? 'Baru saja',
-                        'created_at_time' => $e->created_at?->format('H:i') ?? '',
+                        'created_at_time' => WibDate::formatCompact($e->created_at),
                     ]),
             ] : null,
         ];

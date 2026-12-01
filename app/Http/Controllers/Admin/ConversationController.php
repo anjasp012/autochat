@@ -9,6 +9,7 @@ use App\Models\Application;
 use App\Models\BotEscalation;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Support\WibDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,7 +85,7 @@ class ConversationController extends Controller
             ->with([
                 'application:id,app_id,name',
                 'takenOverBy:id,name',
-                'latestMessage',
+                'latestMessage.sender:id,name',
             ])
             ->withCount('messages')
             ->when($search, function ($query, $search) {
@@ -162,7 +163,7 @@ class ConversationController extends Controller
             $activeConversation->load([
                 'application:id,app_id,name,is_active',
                 'takenOverBy:id,name,email',
-                'messages' => fn ($q) => $q->orderBy('created_at', 'asc'),
+                'messages' => fn ($q) => $q->with('sender:id,name')->orderBy('created_at', 'asc'),
             ]);
         }
 
@@ -222,10 +223,13 @@ class ConversationController extends Controller
             'is_resolved' => true,
         ]);
 
+        $csName = $user?->name ?: 'Admin CS';
         $systemMessage = Message::create([
             'conversation_id' => $conversation->id,
+            'user_id' => $user?->id,
+            'sender_name' => $csName,
             'role' => 'system',
-            'content' => 'Percakapan telah terhubung langsung dengan Customer Service.',
+            'content' => "Percakapan telah diambil alih oleh {$csName}.",
         ]);
 
         MessageSent::safeDispatch($systemMessage);
@@ -254,10 +258,13 @@ class ConversationController extends Controller
             'last_activity_at' => now(),
         ]);
 
+        $csName = $user?->name ?: 'Admin CS';
         $systemMessage = Message::create([
             'conversation_id' => $conversation->id,
+            'user_id' => $user?->id,
+            'sender_name' => $csName,
             'role' => 'system',
-            'content' => 'Percakapan telah dialihkan kembali ke asisten otomatis.',
+            'content' => "Percakapan telah dialihkan kembali ke asisten otomatis oleh {$csName}.",
         ]);
 
         MessageSent::safeDispatch($systemMessage);
@@ -273,17 +280,22 @@ class ConversationController extends Controller
         $this->authorizeConversationAccess($request, $conversation);
         $conversation->syncTimeoutStatus();
 
+        $conversation->loadMissing('takenOverBy:id,name');
+
         $messages = $conversation->messages()
+            ->with('sender:id,name')
             ->orderBy('created_at', 'asc')
-            ->get(['id', 'conversation_id', 'role', 'content', 'media_url', 'media_type', 'created_at'])
+            ->get(['id', 'conversation_id', 'user_id', 'sender_name', 'role', 'content', 'media_url', 'media_type', 'created_at'])
             ->map(fn (Message $m) => [
                 'id' => $m->id,
                 'conversation_id' => $m->conversation_id,
+                'user_id' => $m->user_id,
+                'sender_name' => $m->sender?->name ?? $m->sender_name ?? ($m->role === 'admin' ? $conversation->takenOverBy?->name : null),
                 'role' => $m->role,
                 'content' => $m->content,
                 'media_url' => $m->media_url,
                 'media_type' => $m->media_type,
-                'created_at' => $m->created_at?->format('H:i') ?? '',
+                'created_at' => WibDate::formatDateTime($m->created_at),
             ]);
 
         return response()->json([
@@ -411,8 +423,11 @@ class ConversationController extends Controller
             'last_activity_at' => now(),
         ]);
 
+        $csName = $user?->name ?: 'Admin CS';
         $adminMessage = Message::create([
             'conversation_id' => $conversation->id,
+            'user_id' => $user?->id,
+            'sender_name' => $csName,
             'role' => 'admin',
             'content' => $content,
             'media_url' => $mediaUrl,
@@ -425,7 +440,7 @@ class ConversationController extends Controller
             'is_resolved' => true,
         ]);
 
-        $adminMessage->setRelation('conversation', $conversation->fresh(['application']));
+        $adminMessage->setRelation('conversation', $conversation->fresh(['application', 'takenOverBy']));
         MessageSent::safeDispatch($adminMessage);
 
         if ($request->wantsJson()) {
@@ -434,10 +449,11 @@ class ConversationController extends Controller
                 'message' => [
                     'id' => $adminMessage->id,
                     'role' => $adminMessage->role,
+                    'sender_name' => $adminMessage->sender_name ?? $user?->name,
                     'content' => $adminMessage->content,
                     'media_url' => $adminMessage->media_url,
                     'media_type' => $adminMessage->media_type,
-                    'created_at' => $adminMessage->created_at?->format('H:i') ?? '',
+                    'created_at' => WibDate::formatDateTime($adminMessage->created_at),
                 ],
             ]);
         }
@@ -452,7 +468,7 @@ class ConversationController extends Controller
     {
         $this->authorizeConversationAccess($request, $conversation);
 
-        $conversation->markAsEnded('admin', now());
+        $conversation->markAsEnded('admin', now(), null, $request->user());
 
         return back()->with('success', 'Percakapan telah ditandai selesai.');
     }

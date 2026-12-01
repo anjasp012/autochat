@@ -10,6 +10,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Services\AI\LLMResponse;
 use App\Services\AI\LLMService;
+use App\Support\WibDate;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -106,17 +107,13 @@ class ChatController extends Controller
             ]);
         }
 
+        $conversation->loadMissing('takenOverBy:id,name');
+
         $messages = $conversation->messages()
+            ->with('sender:id,name')
             ->orderBy('created_at', 'asc')
-            ->get(['id', 'role', 'content', 'media_url', 'media_type', 'created_at'])
-            ->map(fn (Message $m) => [
-                'id' => (string) $m->id,
-                'role' => $m->role,
-                'content' => $m->content,
-                'media_url' => $m->media_url,
-                'media_type' => $m->media_type,
-                'created_at' => $m->created_at?->format('H:i') ?? '',
-            ]);
+            ->get(['id', 'user_id', 'sender_name', 'role', 'content', 'media_url', 'media_type', 'created_at'])
+            ->map(fn (Message $m) => $this->formatMessagePayload($m, $conversation));
 
         return response()->json([
             'exists' => true,
@@ -552,22 +549,8 @@ class ChatController extends Controller
 
             return response()->json([
                 'conversation_uuid' => $conversation->uuid,
-                'user_message' => [
-                    'id' => (string) $userMessage->id,
-                    'role' => 'user',
-                    'content' => $userMessage->content,
-                    'media_url' => $userMessage->media_url,
-                    'media_type' => $userMessage->media_type,
-                    'created_at' => $userMessage->created_at?->format('H:i') ?? '',
-                ],
-                'assistant_message' => [
-                    'id' => (string) $assistantMessage->id,
-                    'role' => 'assistant',
-                    'content' => $assistantMessage->content,
-                    'media_url' => $assistantMessage->media_url,
-                    'media_type' => $assistantMessage->media_type,
-                    'created_at' => $assistantMessage->created_at?->format('H:i') ?? '',
-                ],
+                'user_message' => $this->formatMessagePayload($userMessage),
+                'assistant_message' => $this->formatMessagePayload($assistantMessage),
                 'warning' => $llmResult->error,
             ]);
         }
@@ -612,15 +595,21 @@ class ChatController extends Controller
      *
      * @return array<string, string|null>
      */
-    private function formatMessagePayload(Message $message): array
+    private function formatMessagePayload(Message $message, ?Conversation $conversation = null): array
     {
+        $resolvedConversation = $conversation ?? ($message->relationLoaded('conversation') ? $message->conversation : null);
+        $senderName = ($message->relationLoaded('sender') ? $message->sender?->name : null)
+            ?? $message->sender_name
+            ?? ($message->role === 'admin' ? $resolvedConversation?->takenOverBy?->name : null);
+
         return [
             'id' => (string) $message->id,
             'role' => $message->role,
+            'sender_name' => $senderName,
             'content' => $message->content,
             'media_url' => $message->media_url,
             'media_type' => $message->media_type,
-            'created_at' => $message->created_at?->format('H:i') ?? '',
+            'created_at' => WibDate::formatDateTime($message->created_at),
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\BotEscalation;
+use App\Support\WibDate;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -73,7 +74,7 @@ class BotEscalationCreated implements ShouldBroadcastNow
             'title' => $this->escalation->title,
             'message' => $this->escalation->message,
             'created_at' => $this->escalation->created_at?->diffForHumans() ?? 'Baru saja',
-            'created_at_time' => $this->escalation->created_at?->format('H:i') ?? now()->format('H:i'),
+            'created_at_time' => WibDate::formatCompact($this->escalation->created_at ?? now()),
             'unread_count' => BotEscalation::where('is_read', false)->count(),
         ];
     }

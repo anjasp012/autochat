@@ -125,7 +125,7 @@ class Conversation extends Model
     /**
      * Mark conversation as ended by visitor ('user'), inactivity ('timeout'), or admin ('admin').
      */
-    public function markAsEnded(string $reason, ?CarbonInterface $endedAt = null, ?int $timeoutMinutes = null): bool
+    public function markAsEnded(string $reason, ?CarbonInterface $endedAt = null, ?int $timeoutMinutes = null, ?User $endedBy = null): bool
     {
         if ($this->ended_reason !== null) {
             return false;
@@ -154,6 +154,8 @@ class Conversation extends Model
 
         $systemMessage = Message::create([
             'conversation_id' => $this->id,
+            'user_id' => $endedBy?->id,
+            'sender_name' => $endedBy?->name,
             'role' => 'system',
             'content' => $content,
             'tokens_used' => 0,
