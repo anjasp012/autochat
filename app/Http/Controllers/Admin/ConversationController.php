@@ -63,7 +63,7 @@ class ConversationController extends Controller
 
         if (! $currentApp && $user) {
             $currentApp = Application::query()
-                ->when(! $user->isSuperAdmin(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+                ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
                 ->first();
             if ($currentApp) {
                 $request->session()->put('current_app_id', $currentApp->app_id);
@@ -170,6 +170,9 @@ class ConversationController extends Controller
 
         $agents = $currentApp
             ? User::query()
+                ->when(! $user?->isPrimarySuperAdmin(), fn ($q) => $q->where(function ($sub) {
+                    $sub->whereNull('role')->orWhere('role', '!=', 'super_admin');
+                }))
                 ->orderBy('name')
                 ->get(['id', 'name', 'role', 'is_admin', 'assigned_application_ids'])
                 ->filter(fn (User $u) => $u->canAccessApplication($currentApp->id) || in_array($u->id, $historicalAgentIds, true))
@@ -554,17 +557,29 @@ class ConversationController extends Controller
      */
     public function destroyAll(Request $request): RedirectResponse
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak menghapus semua riwayat percakapan.');
+        $user = $request->user();
+        abort_if(! $user?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak menghapus semua riwayat percakapan.');
 
         $sessionAppId = $request->session()->get('current_app_id');
-        $query = Conversation::query();
+        $app = $sessionAppId ? Application::where('app_id', $sessionAppId)->first() : null;
 
-        if ($sessionAppId) {
-            $app = Application::where('app_id', $sessionAppId)->first();
-            if ($app) {
-                $query->where('application_id', $app->id);
-            }
+        if ($app && ! $user->canAccessApplication($app->id)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk aplikasi ini.');
         }
+
+        if (! $app) {
+            $app = Application::query()
+                ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+                ->first();
+        }
+
+        if (! $app) {
+            return redirect()
+                ->route('conversations.index')
+                ->with('error', 'Tidak ada aplikasi aktif yang dapat dihapus riwayatnya.');
+        }
+
+        $query = Conversation::query()->where('application_id', $app->id);
 
         $conversationIds = $query->pluck('id');
         BotEscalation::whereIn('conversation_id', $conversationIds)->delete();

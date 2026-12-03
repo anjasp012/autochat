@@ -73,6 +73,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Determine whether the user can access all applications without explicit assignment.
+     */
+    public function hasAllApplicationAccess(): bool
+    {
+        return $this->isPrimarySuperAdmin();
+    }
+
+    /**
      * Determine whether the user is a staff / operator.
      */
     public function isOperator(): bool
@@ -85,7 +93,7 @@ class User extends Authenticatable
      */
     public function canAccessApplication(int $applicationId): bool
     {
-        if ($this->isSuperAdmin()) {
+        if ($this->hasAllApplicationAccess()) {
             return true;
         }
 

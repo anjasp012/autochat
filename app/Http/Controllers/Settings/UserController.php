@@ -19,9 +19,13 @@ class UserController extends Controller
      */
     public function index(Request $request): Response
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak mengakses kelola pengguna.');
+        $actor = $request->user();
+        abort_if(! $actor?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak mengakses kelola pengguna.');
 
         $users = User::query()
+            ->when(! $actor->isPrimarySuperAdmin(), fn ($q) => $q->where(function ($sub) {
+                $sub->whereNull('role')->orWhere('role', '!=', 'super_admin');
+            }))
             ->select(['id', 'name', 'email', 'role', 'is_admin', 'assigned_application_ids', 'created_at'])
             ->orderBy('id', 'asc')
             ->get()
@@ -35,6 +39,7 @@ class UserController extends Controller
             ]);
 
         $applications = Application::query()
+            ->when(! $actor->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $actor->assigned_application_ids ?? []))
             ->select(['id', 'app_id', 'name', 'is_active'])
             ->orderBy('name', 'asc')
             ->get();
@@ -42,7 +47,7 @@ class UserController extends Controller
         return Inertia::render('settings/users', [
             'users' => $users,
             'applications' => $applications,
-            'canManageSuperAdmin' => (bool) $request->user()?->isPrimarySuperAdmin(),
+            'canManageSuperAdmin' => (bool) $actor->isPrimarySuperAdmin(),
         ]);
     }
 
@@ -67,15 +72,23 @@ class UserController extends Controller
             'assigned_application_ids.*' => ['integer', 'exists:applications,id'],
         ]);
 
-        $isOperator = $validated['role'] === 'operator';
+        $isPrimarySuper = $validated['role'] === 'super_admin';
+        $requestedAppIds = array_values(array_unique(array_map('intval', $validated['assigned_application_ids'] ?? [])));
+
+        if (! $isPrimarySuper && ! $actor->hasAllApplicationAccess()) {
+            $actorAppIds = array_map('intval', $actor->assigned_application_ids ?? []);
+            if (array_diff($requestedAppIds, $actorAppIds) !== []) {
+                abort(403, 'Anda hanya dapat menetapkan aplikasi yang menjadi hak akses Anda.');
+            }
+        }
 
         User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
-            'is_admin' => ! $isOperator,
-            'assigned_application_ids' => $isOperator ? ($validated['assigned_application_ids'] ?? []) : null,
+            'is_admin' => $validated['role'] !== 'operator',
+            'assigned_application_ids' => $isPrimarySuper ? null : $requestedAppIds,
         ]);
 
         return back()->with('success', "Pengguna '{$validated['name']}' berhasil ditambahkan.");
@@ -106,14 +119,24 @@ class UserController extends Controller
             'assigned_application_ids.*' => ['integer', 'exists:applications,id'],
         ]);
 
-        $isOperator = $validated['role'] === 'operator';
+        $isPrimarySuper = $validated['role'] === 'super_admin';
+        $requestedAppIds = array_values(array_unique(array_map('intval', $validated['assigned_application_ids'] ?? [])));
+
+        if (! $isPrimarySuper && ! $actor->hasAllApplicationAccess()) {
+            $actorAppIds = array_map('intval', $actor->assigned_application_ids ?? []);
+            $existingOutOfScopeIds = array_diff(array_map('intval', $user->assigned_application_ids ?? []), $actorAppIds);
+            if (array_diff($requestedAppIds, $actorAppIds) !== []) {
+                abort(403, 'Anda hanya dapat menetapkan aplikasi yang menjadi hak akses Anda.');
+            }
+            $requestedAppIds = array_values(array_unique(array_merge($requestedAppIds, $existingOutOfScopeIds)));
+        }
 
         $data = [
             'name' => $validated['name'],
             'email' => $validated['email'],
             'role' => $validated['role'],
-            'is_admin' => ! $isOperator,
-            'assigned_application_ids' => $isOperator ? ($validated['assigned_application_ids'] ?? []) : null,
+            'is_admin' => $validated['role'] !== 'operator',
+            'assigned_application_ids' => $isPrimarySuper ? null : $requestedAppIds,
         ];
 
         if (! empty($validated['password'])) {

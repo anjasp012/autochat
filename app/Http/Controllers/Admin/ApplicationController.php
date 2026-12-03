@@ -44,7 +44,7 @@ class ApplicationController extends Controller
 
         if (! $application) {
             $application = Application::query()
-                ->when(! $user->isSuperAdmin(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+                ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
                 ->first();
             if ($application) {
                 $request->session()->put('current_app_id', $application->app_id);
@@ -52,7 +52,7 @@ class ApplicationController extends Controller
         }
 
         if (! $application) {
-            if (! $user->isSuperAdmin()) {
+            if (! $user->hasAllApplicationAccess()) {
                 abort(403, 'Belum ada aplikasi yang ditetapkan untuk akun Anda.');
             }
 
@@ -140,7 +140,8 @@ class ApplicationController extends Controller
      */
     public function edit(Request $request, Application $application): Response
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak mengakses pengaturan bot.');
+        $user = $request->user();
+        abort_if(! $user?->isSuperAdmin() || ! $user->canAccessApplication($application->id), 403, 'Anda tidak memiliki akses ke pengaturan aplikasi ini.');
 
         $application->loadCount(['conversations', 'knowledgeSources', 'knowledgeChunks']);
 
@@ -195,7 +196,8 @@ class ApplicationController extends Controller
      */
     public function destroy(Request $request, Application $application): RedirectResponse
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak menghapus aplikasi.');
+        $user = $request->user();
+        abort_if(! $user?->isSuperAdmin() || ! $user->canAccessApplication($application->id), 403, 'Anda tidak memiliki hak akses untuk menghapus aplikasi ini.');
 
         $name = $application->name;
         $appId = $application->app_id;
@@ -203,7 +205,9 @@ class ApplicationController extends Controller
         $application->delete();
 
         if ($request->session()->get('current_app_id') === $appId) {
-            $nextAppId = Application::query()->value('app_id');
+            $nextAppId = Application::query()
+                ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+                ->value('app_id');
             $request->session()->put('current_app_id', $nextAppId);
         }
 
@@ -217,7 +221,8 @@ class ApplicationController extends Controller
      */
     public function toggleStatus(Request $request, Application $application): RedirectResponse
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak mengubah status aplikasi.');
+        $user = $request->user();
+        abort_if(! $user?->isSuperAdmin() || ! $user->canAccessApplication($application->id), 403, 'Anda tidak memiliki hak akses untuk mengubah status aplikasi ini.');
 
         $application->update(['is_active' => ! $application->is_active]);
 

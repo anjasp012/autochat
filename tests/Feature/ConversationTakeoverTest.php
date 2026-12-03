@@ -5,10 +5,6 @@ use App\Models\Conversation;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create([
-        'is_admin' => true,
-    ]);
-
     $this->appOne = Application::factory()->create([
         'app_id' => 'bot-alpha',
         'name' => 'Bot Alpha',
@@ -19,6 +15,12 @@ beforeEach(function () {
         'app_id' => 'bot-beta',
         'name' => 'Bot Beta',
         'is_active' => true,
+    ]);
+
+    $this->admin = User::factory()->create([
+        'role' => 'admin',
+        'is_admin' => true,
+        'assigned_application_ids' => [$this->appOne->id, $this->appTwo->id],
     ]);
 });
 

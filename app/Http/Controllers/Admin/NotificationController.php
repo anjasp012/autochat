@@ -19,7 +19,7 @@ class NotificationController extends Controller
         $user = $request->user();
         $notifications = BotEscalation::query()
             ->when(
-                $user && ! $user->isSuperAdmin(),
+                $user && ! $user->hasAllApplicationAccess(),
                 fn ($q) => $q->whereIn('application_id', $user->assigned_application_ids ?? [])
             )
             ->with(['application:id,app_id,name', 'conversation:id,uuid'])
@@ -54,8 +54,11 @@ class NotificationController extends Controller
      */
     public function markAsRead(Request $request, BotEscalation $escalation): JsonResponse
     {
+        $user = $request->user();
+        abort_if(! $user || ! $user->canAccessApplication($escalation->application_id), 403, 'Anda tidak memiliki akses ke notifikasi aplikasi ini.');
+
         $escalation->update(['is_read' => true]);
-        $counts = Conversation::countUnreadAttentionForUser($request->user());
+        $counts = Conversation::countUnreadAttentionForUser($user);
 
         return response()->json([
             'success' => true,
@@ -72,7 +75,7 @@ class NotificationController extends Controller
         $user = $request->user();
         BotEscalation::where('is_read', false)
             ->when(
-                $user && ! $user->isSuperAdmin(),
+                $user && ! $user->hasAllApplicationAccess(),
                 fn ($q) => $q->whereIn('application_id', $user->assigned_application_ids ?? [])
             )
             ->update(['is_read' => true]);

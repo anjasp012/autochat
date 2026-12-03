@@ -129,7 +129,7 @@ export default function UsersSettings({
             name,
             email,
             role,
-            assigned_application_ids: role === 'operator' ? assignedApps : [],
+            assigned_application_ids: role !== 'super_admin' ? assignedApps : [],
         };
 
         if (password.trim() !== '') {
@@ -204,7 +204,7 @@ export default function UsersSettings({
                         const isSelf = user.id === currentUserId;
                         const isPrimarySuperAdmin = user.role === 'super_admin';
                         const isAdmin = user.role === 'admin';
-                        const hasFullAppAccess = isPrimarySuperAdmin || isAdmin;
+                        const hasFullAppAccess = isPrimarySuperAdmin;
                         const canModifyTarget = !isPrimarySuperAdmin || canManageSuperAdmin;
                         const userAssignedApps = applications.filter((app) =>
                             user.assigned_application_ids?.includes(app.id)
@@ -461,7 +461,7 @@ export default function UsersSettings({
                                         )}
                                     </div>
                                     <p className="text-[10px] text-muted-foreground leading-snug">
-                                        Kelola semua aplikasi, bot settings, chat & pengguna (tanpa tambah aplikasi).
+                                        Kelola bot settings, knowledge base, chat & pengguna pada aplikasi yang dipilih (tanpa tambah aplikasi).
                                     </p>
                                 </div>
 
@@ -492,8 +492,8 @@ export default function UsersSettings({
                             </div>
                         </div>
 
-                        {/* ASSIGNED APPLICATIONS (Only shown if operator) */}
-                        {role === 'operator' && (
+                        {/* ASSIGNED APPLICATIONS (Shown for operator and regular admin) */}
+                        {role !== 'super_admin' && (
                             <div className="space-y-2 pt-2 border-t border-border/60">
                                 <div className="flex items-center justify-between">
                                     <Label className="text-xs font-semibold">

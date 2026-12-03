@@ -103,7 +103,7 @@ test('admin CS takeover and replies preserve real CS identity for audit across h
 
     $superAdmin = User::factory()->create([
         'name' => 'Supervisor Audit',
-        'role' => 'admin',
+        'role' => 'super_admin',
         'is_admin' => true,
     ]);
 
@@ -195,7 +195,7 @@ test('ended conversations track completing CS agent and filter by agent select',
 
     $superAdmin = User::factory()->create([
         'name' => 'Admin Audit',
-        'role' => 'admin',
+        'role' => 'super_admin',
         'is_admin' => true,
     ]);
 

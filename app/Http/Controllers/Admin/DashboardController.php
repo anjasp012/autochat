@@ -34,7 +34,7 @@ class DashboardController extends Controller
 
         if (! $currentApp && $user) {
             $currentApp = Application::query()
-                ->when(! $user->isSuperAdmin(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+                ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
                 ->first();
             if ($currentApp) {
                 $request->session()->put('current_app_id', $currentApp->app_id);

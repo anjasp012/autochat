@@ -53,7 +53,7 @@ class HandleInertiaRequests extends Middleware
                 }
 
                 return Application::query()
-                    ->when(! $user->isSuperAdmin(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+                    ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
                     ->select(['id', 'app_id', 'name', 'is_active', 'model'])
                     ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(chat_settings, '$.custom_icon_url')) as custom_icon_url")
                     ->orderBy('id', 'desc')
@@ -76,7 +76,7 @@ class HandleInertiaRequests extends Middleware
                 }
 
                 return Application::query()
-                    ->when(! $user->isSuperAdmin(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+                    ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
                     ->select(['id', 'app_id', 'name', 'is_active', 'model'])
                     ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(chat_settings, '$.custom_icon_url')) as custom_icon_url")
                     ->orderBy('id', 'desc')
@@ -107,7 +107,7 @@ class HandleInertiaRequests extends Middleware
                 }
 
                 $firstAccessible = Application::query()
-                    ->when(! $user->isSuperAdmin(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+                    ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
                     ->first();
 
                 if ($firstAccessible) {
@@ -123,7 +123,7 @@ class HandleInertiaRequests extends Middleware
                 'unread_count' => Conversation::countUnreadAttentionForUser($request->user())['unread_escalations'],
                 'recent' => BotEscalation::with('application:id,name,app_id')
                     ->when(
-                        ! $request->user()->isSuperAdmin(),
+                        ! $request->user()->hasAllApplicationAccess(),
                         fn ($q) => $q->whereIn('application_id', $request->user()->assigned_application_ids ?? [])
                     )
                     ->latest()

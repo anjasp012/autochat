@@ -36,6 +36,7 @@ test('admin can view bot setting page', function () {
         'app_id' => 'support-bot',
         'is_active' => true,
     ]);
+    $this->admin->update(['assigned_application_ids' => [$app->id]]);
 
     $response = $this->actingAs($this->admin)
         ->withSession(['current_app_id' => 'support-bot'])
@@ -112,6 +113,7 @@ test('admin can update an application', function () {
         'name' => 'Old Name',
         'app_id' => 'old-slug',
     ]);
+    $this->admin->update(['assigned_application_ids' => [$app->id]]);
 
     $response = $this->actingAs($this->admin)
         ->from("/admin/applications/{$app->id}/edit")
@@ -137,6 +139,7 @@ test('admin can update an application', function () {
 
 test('admin can toggle application active status', function () {
     $app = Application::factory()->create(['is_active' => true]);
+    $this->admin->update(['assigned_application_ids' => [$app->id]]);
 
     $response = $this->actingAs($this->admin)->from('/dashboard')->post("/admin/applications/{$app->id}/toggle-status");
 
@@ -150,6 +153,7 @@ test('admin can toggle application active status', function () {
 test('admin can switch current active application in session', function () {
     $app1 = Application::factory()->create(['app_id' => 'bot-one']);
     $app2 = Application::factory()->create(['app_id' => 'bot-two']);
+    $this->admin->update(['assigned_application_ids' => [$app1->id, $app2->id]]);
 
     $response = $this->actingAs($this->admin)->from('/dashboard')->post('/admin/applications/switch-current', [
         'app_id' => 'bot-two',
@@ -161,6 +165,7 @@ test('admin can switch current active application in session', function () {
 
 test('admin can delete an application', function () {
     $app = Application::factory()->create();
+    $this->admin->update(['assigned_application_ids' => [$app->id]]);
 
     $response = $this->actingAs($this->admin)->delete("/admin/applications/{$app->id}");
 
@@ -545,4 +550,108 @@ test('regular admin and operator cannot duplicate an application', function () {
         ->assertForbidden();
 
     $this->assertDatabaseMissing('applications', ['app_id' => 'blocked-copy']);
+});
+
+test('regular admin can only access assigned applications and receives forbidden for unassigned applications', function () {
+    $assignedApp = Application::factory()->create(['app_id' => 'admin-assigned', 'name' => 'Assigned Bot', 'is_active' => true]);
+    $unassignedApp = Application::factory()->create(['app_id' => 'admin-unassigned', 'name' => 'Unassigned Bot', 'is_active' => true]);
+
+    $this->admin->update(['assigned_application_ids' => [$assignedApp->id]]);
+
+    // Inertia shared apps & /setting stay scoped strictly to assignedApp
+    $this->actingAs($this->admin)
+        ->withSession(['current_app_id' => 'admin-unassigned'])
+        ->get('/setting')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/settings/index')
+            ->where('application.app_id', 'admin-assigned')
+            ->has('allApplications', 1)
+            ->where('allApplications.0.app_id', 'admin-assigned')
+        );
+
+    // Unassigned app actions are forbidden
+    $this->actingAs($this->admin)->get("/admin/applications/{$unassignedApp->id}/edit")->assertForbidden();
+    $this->actingAs($this->admin)->put("/admin/applications/{$unassignedApp->id}", [
+        'name' => 'Should Fail',
+        'app_id' => 'admin-unassigned',
+        'system_prompt' => 'Prompt',
+    ])->assertForbidden();
+    $this->actingAs($this->admin)->post("/admin/applications/{$unassignedApp->id}/toggle-status")->assertForbidden();
+    $this->actingAs($this->admin)->delete("/admin/applications/{$unassignedApp->id}")->assertForbidden();
+    $this->actingAs($this->admin)->post('/admin/applications/switch-current', ['app_id' => 'admin-unassigned'])->assertForbidden();
+
+    // Super Admin still sees and accesses all applications
+    $this->actingAs($this->superAdmin)
+        ->get('/setting')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('allApplications', 2));
+});
+
+test('regular admin cannot see super_admin users or assign unauthorized applications in user management', function () {
+    $assignedApp = Application::factory()->create(['app_id' => 'admin-scope-1', 'name' => 'Scope 1']);
+    $unassignedApp = Application::factory()->create(['app_id' => 'admin-scope-2', 'name' => 'Scope 2']);
+
+    $this->admin->update(['assigned_application_ids' => [$assignedApp->id]]);
+
+    $operator = User::factory()->create([
+        'name' => 'Operator Scope',
+        'role' => 'operator',
+        'is_admin' => false,
+        'assigned_application_ids' => [$assignedApp->id],
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get('/settings/users')
+        ->assertOk()
+        ->assertInertia(function ($page) use ($assignedApp, $operator) {
+            $page->component('settings/users')
+                ->where('canManageSuperAdmin', false)
+                ->has('applications', 1)
+                ->where('applications.0.id', $assignedApp->id);
+
+            $emails = collect($page->toArray()['props']['users'])->pluck('email')->all();
+            expect($emails)->toContain($this->admin->email);
+            expect($emails)->toContain($operator->email);
+            expect($emails)->not->toContain($this->superAdmin->email);
+        });
+
+    // Regular admin cannot assign unassigned app IDs when creating an admin or operator
+    $this->actingAs($this->admin)
+        ->post('/settings/users', [
+            'name' => 'Escalated Admin',
+            'email' => 'escalated-admin@example.com',
+            'password' => 'password123',
+            'role' => 'admin',
+            'assigned_application_ids' => [$unassignedApp->id],
+        ])
+        ->assertForbidden();
+
+    // Creating a scoped admin within own assigned apps succeeds
+    $this->actingAs($this->admin)
+        ->post('/settings/users', [
+            'name' => 'Scoped Peer Admin',
+            'email' => 'peer-admin@example.com',
+            'password' => 'password123',
+            'role' => 'admin',
+            'assigned_application_ids' => [$assignedApp->id],
+        ])
+        ->assertRedirect();
+
+    $peer = User::where('email', 'peer-admin@example.com')->firstOrFail();
+    expect($peer->role)->toBe('admin');
+    expect($peer->assigned_application_ids)->toBe([$assignedApp->id]);
+
+    // Super Admin sees all users including super_admin and all applications
+    $this->actingAs($this->superAdmin)
+        ->get('/settings/users')
+        ->assertOk()
+        ->assertInertia(function ($page) {
+            $page->where('canManageSuperAdmin', true)
+                ->has('applications', 2);
+
+            $emails = collect($page->toArray()['props']['users'])->pluck('email')->all();
+            expect($emails)->toContain($this->superAdmin->email);
+            expect($emails)->toContain($this->admin->email);
+        });
 });

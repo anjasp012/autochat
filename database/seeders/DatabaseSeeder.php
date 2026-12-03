@@ -18,23 +18,11 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Super Admin User (role super_admin — dapat menambah aplikasi)
+        // Super Admin User (role super_admin — akses penuh semua aplikasi & tambah/duplikat aplikasi)
         $this->call(SuperAdminSeeder::class);
 
-        // Regular Admin User (role admin)
-        User::firstOrCreate(
-            ['email' => 'admin@autochat.local'],
-            [
-                'name' => 'Administrator',
-                'password' => Hash::make('password123'),
-                'role' => 'admin',
-                'is_admin' => true,
-                'email_verified_at' => now(),
-            ]
-        );
-
         // Default Chatbot Application
-        Application::updateOrCreate(
+        $defaultApp = Application::updateOrCreate(
             ['app_id' => 'customer-support'],
             [
                 'name' => 'Customer Support AI',
@@ -45,6 +33,19 @@ class DatabaseSeeder extends Seeder
                 'temperature' => 0.70,
                 'max_tokens' => 2048,
                 'is_active' => true,
+            ]
+        );
+
+        // Regular Admin User (role admin — hanya mengakses aplikasi yang ditugaskan)
+        User::firstOrCreate(
+            ['email' => 'admin@autochat.local'],
+            [
+                'name' => 'Administrator',
+                'password' => Hash::make('password123'),
+                'role' => 'admin',
+                'is_admin' => true,
+                'assigned_application_ids' => [$defaultApp->id],
+                'email_verified_at' => now(),
             ]
         );
 

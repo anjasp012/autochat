@@ -280,12 +280,12 @@ class Conversation extends Model
             ];
         }
 
-        $isSuperAdmin = $user->isSuperAdmin();
+        $hasAllAppAccess = $user->hasAllApplicationAccess();
         $assignedIds = $user->assigned_application_ids ?? [];
 
         $unreadEscalationsQuery = BotEscalation::query()
             ->where('is_read', false)
-            ->when(! $isSuperAdmin, fn ($q) => $q->whereIn('application_id', $assignedIds));
+            ->when(! $hasAllAppAccess, fn ($q) => $q->whereIn('application_id', $assignedIds));
 
         $unreadEscalationsCount = (clone $unreadEscalationsQuery)->count();
         $escalationConvIds = (clone $unreadEscalationsQuery)
@@ -295,7 +295,7 @@ class Conversation extends Model
 
         $unreadChatConvIds = static::query()
             ->whereNull('ended_reason')
-            ->when(! $isSuperAdmin, fn ($q) => $q->whereIn('application_id', $assignedIds))
+            ->when(! $hasAllAppAccess, fn ($q) => $q->whereIn('application_id', $assignedIds))
             ->whereHas('latestMessage', fn ($q) => $q->where('role', 'user'))
             ->pluck('id')
             ->all();
