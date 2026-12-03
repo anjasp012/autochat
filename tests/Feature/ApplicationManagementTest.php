@@ -2,12 +2,19 @@
 
 use App\Models\Application;
 use App\Models\User;
+use Database\Seeders\SuperAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->admin = User::factory()->create([
+        'role' => 'admin',
+        'is_admin' => true,
+    ]);
+
+    $this->superAdmin = User::factory()->create([
+        'role' => 'super_admin',
         'is_admin' => true,
     ]);
 });
@@ -39,8 +46,13 @@ test('admin can view bot setting page', function () {
         );
 });
 
-test('admin can create a new application', function () {
-    $response = $this->actingAs($this->admin)->post('/admin/applications', [
+test('super_admin can view create form and create a new application', function () {
+    $this->actingAs($this->superAdmin)
+        ->get('/applications/create')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('admin/applications/create'));
+
+    $response = $this->actingAs($this->superAdmin)->post('/admin/applications', [
         'name' => 'Marketing AI Bot',
         'app_id' => 'marketing-bot',
         'description' => 'Bot untuk konten marketing.',
@@ -61,10 +73,26 @@ test('admin can create a new application', function () {
     ]);
 });
 
+test('regular admin cannot access create application page or create a new application', function () {
+    $this->actingAs($this->admin)->get('/applications/create')->assertForbidden();
+    $this->actingAs($this->admin)->get('/admin/applications/create')->assertForbidden();
+
+    $payload = [
+        'name' => 'Unauthorized App',
+        'app_id' => 'unauthorized-app',
+        'system_prompt' => 'Prompt',
+    ];
+
+    $this->actingAs($this->admin)->post('/applications', $payload)->assertForbidden();
+    $this->actingAs($this->admin)->post('/admin/applications', $payload)->assertForbidden();
+
+    $this->assertDatabaseMissing('applications', ['app_id' => 'unauthorized-app']);
+});
+
 test('creating application with duplicate app_id fails validation', function () {
     Application::factory()->create(['app_id' => 'existing-bot']);
 
-    $response = $this->actingAs($this->admin)->post('/admin/applications', [
+    $response = $this->actingAs($this->superAdmin)->post('/admin/applications', [
         'name' => 'Duplicate Bot',
         'app_id' => 'existing-bot',
         'system_prompt' => 'Prompt',
@@ -334,4 +362,69 @@ test('operator submitting empty or hash-only automate shortcut fails validation'
 
     $response->assertRedirect('/setting');
     $response->assertSessionHasErrors(['chat_settings.canned_responses.0.shortcut']);
+});
+
+test('super_admin can manage super_admin accounts while regular admin can only manage admin and operator', function () {
+    $this->actingAs($this->admin)
+        ->get('/settings/users')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('settings/users')
+            ->where('canManageSuperAdmin', false)
+        );
+
+    $this->actingAs($this->admin)
+        ->post('/settings/users', [
+            'name' => 'Illegal Super',
+            'email' => 'illegal@example.com',
+            'password' => 'password123',
+            'role' => 'super_admin',
+        ])
+        ->assertSessionHasErrors(['role']);
+
+    $this->actingAs($this->admin)
+        ->put("/settings/users/{$this->superAdmin->id}", [
+            'name' => 'Hacked Name',
+            'email' => $this->superAdmin->email,
+            'role' => 'operator',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($this->admin)
+        ->delete("/settings/users/{$this->superAdmin->id}")
+        ->assertForbidden();
+
+    $this->actingAs($this->superAdmin)
+        ->get('/settings/users')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('settings/users')
+            ->where('canManageSuperAdmin', true)
+        );
+
+    $this->actingAs($this->superAdmin)
+        ->post('/settings/users', [
+            'name' => 'Second Super Admin',
+            'email' => 'super2@example.com',
+            'password' => 'password123',
+            'role' => 'super_admin',
+        ])
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('users', [
+        'email' => 'super2@example.com',
+        'role' => 'super_admin',
+        'is_admin' => true,
+    ]);
+});
+
+test('SuperAdminSeeder creates default super_admin user cleanly', function () {
+    $this->seed(SuperAdminSeeder::class);
+
+    $seeded = User::where('email', 'superadmin@autochat.local')->firstOrFail();
+
+    expect($seeded->role)->toBe('super_admin');
+    expect($seeded->is_admin)->toBeTrue();
+    expect($seeded->canCreateApplications())->toBeTrue();
+    expect($this->admin->canCreateApplications())->toBeFalse();
 });

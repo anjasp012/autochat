@@ -69,7 +69,7 @@ class ApplicationController extends Controller
      */
     public function create(Request $request): Response
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak membuat aplikasi baru.');
+        abort_if(! $request->user()?->canCreateApplications(), 403, 'Hanya Super Admin yang berhak membuat aplikasi baru.');
 
         $defaultModel = SystemSetting::get('ai_model') ?: config('ai.model', 'openai/gpt-oss-120b');
 
@@ -88,7 +88,7 @@ class ApplicationController extends Controller
      */
     public function store(StoreApplicationRequest $request): RedirectResponse
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak membuat aplikasi baru.');
+        abort_if(! $request->user()?->canCreateApplications(), 403, 'Hanya Super Admin yang berhak membuat aplikasi baru.');
 
         $application = Application::create($request->validated());
 

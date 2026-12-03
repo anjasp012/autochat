@@ -18,12 +18,16 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Admin User
+        // Super Admin User (role super_admin — dapat menambah aplikasi)
+        $this->call(SuperAdminSeeder::class);
+
+        // Regular Admin User (role admin)
         User::firstOrCreate(
             ['email' => 'admin@autochat.local'],
             [
                 'name' => 'Administrator',
                 'password' => Hash::make('password123'),
+                'role' => 'admin',
                 'is_admin' => true,
                 'email_verified_at' => now(),
             ]

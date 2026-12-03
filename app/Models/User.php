@@ -49,11 +49,27 @@ class User extends Authenticatable
     }
 
     /**
-     * Determine whether the user is the primary admin / super admin.
+     * Determine whether the user is an admin with full operational access (Admin or Super Admin).
      */
     public function isSuperAdmin(): bool
     {
         return $this->role === 'admin' || $this->role === 'super_admin' || ($this->is_admin && empty($this->role));
+    }
+
+    /**
+     * Determine whether the user holds the top-level Super Admin role.
+     */
+    public function isPrimarySuperAdmin(): bool
+    {
+        return $this->role === 'super_admin';
+    }
+
+    /**
+     * Determine whether the user is allowed to create new chatbot applications.
+     */
+    public function canCreateApplications(): bool
+    {
+        return $this->isPrimarySuperAdmin();
     }
 
     /**

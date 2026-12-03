@@ -42,6 +42,7 @@ class UserController extends Controller
         return Inertia::render('settings/users', [
             'users' => $users,
             'applications' => $applications,
+            'canManageSuperAdmin' => (bool) $request->user()?->isPrimarySuperAdmin(),
         ]);
     }
 
@@ -50,13 +51,18 @@ class UserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak menambah pengguna baru.');
+        $actor = $request->user();
+        abort_if(! $actor?->isSuperAdmin(), 403, 'Hanya Admin yang berhak menambah pengguna baru.');
+
+        $allowedRoles = $actor->isPrimarySuperAdmin()
+            ? ['operator', 'admin', 'super_admin']
+            : ['operator', 'admin'];
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
-            'role' => ['required', 'in:admin,operator'],
+            'role' => ['required', Rule::in($allowedRoles)],
             'assigned_application_ids' => ['nullable', 'array'],
             'assigned_application_ids.*' => ['integer', 'exists:applications,id'],
         ]);
@@ -80,13 +86,22 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user): RedirectResponse
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak memperbarui pengguna.');
+        $actor = $request->user();
+        abort_if(! $actor?->isSuperAdmin(), 403, 'Hanya Admin yang berhak memperbarui pengguna.');
+
+        if ($user->isPrimarySuperAdmin() && ! $actor->isPrimarySuperAdmin()) {
+            abort(403, 'Hanya Super Admin yang berhak mengelola akun Super Admin.');
+        }
+
+        $allowedRoles = $actor->isPrimarySuperAdmin()
+            ? ['operator', 'admin', 'super_admin']
+            : ['operator', 'admin'];
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
             'password' => ['nullable', 'string', 'min:8'],
-            'role' => ['required', 'in:admin,operator'],
+            'role' => ['required', Rule::in($allowedRoles)],
             'assigned_application_ids' => ['nullable', 'array'],
             'assigned_application_ids.*' => ['integer', 'exists:applications,id'],
         ]);
@@ -115,9 +130,14 @@ class UserController extends Controller
      */
     public function destroy(Request $request, User $user): RedirectResponse
     {
-        abort_if(! $request->user()?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak menghapus pengguna.');
+        $actor = $request->user();
+        abort_if(! $actor?->isSuperAdmin(), 403, 'Hanya Admin yang berhak menghapus pengguna.');
 
-        if ($user->id === $request->user()->id) {
+        if ($user->isPrimarySuperAdmin() && ! $actor->isPrimarySuperAdmin()) {
+            abort(403, 'Hanya Super Admin yang berhak menghapus akun Super Admin.');
+        }
+
+        if ($user->id === $actor->id) {
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
         }
 

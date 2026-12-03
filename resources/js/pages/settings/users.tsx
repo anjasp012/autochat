@@ -4,6 +4,7 @@ import {
     Building2,
     Check,
     CheckCircle2,
+    Crown,
     Edit2,
     Headphones,
     KeyRound,
@@ -51,9 +52,14 @@ interface UserItem {
 interface Props {
     users: UserItem[];
     applications: ApplicationItem[];
+    canManageSuperAdmin?: boolean;
 }
 
-export default function UsersSettings({ users, applications }: Props) {
+export default function UsersSettings({
+    users,
+    applications,
+    canManageSuperAdmin = false,
+}: Props) {
     const { auth } = usePage().props as Record<string, any>;
     const currentUserId = auth?.user?.id;
 
@@ -66,7 +72,7 @@ export default function UsersSettings({ users, applications }: Props) {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [role, setRole] = useState<'admin' | 'operator'>('operator');
+    const [role, setRole] = useState<'operator' | 'admin' | 'super_admin'>('operator');
     const [assignedApps, setAssignedApps] = useState<number[]>([]);
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -88,7 +94,13 @@ export default function UsersSettings({ users, applications }: Props) {
         setName(user.name);
         setEmail(user.email);
         setPassword('');
-        setRole(user.role === 'admin' ? 'admin' : 'operator');
+        setRole(
+            user.role === 'super_admin'
+                ? 'super_admin'
+                : user.role === 'admin'
+                  ? 'admin'
+                  : 'operator'
+        );
         setAssignedApps(Array.isArray(user.assigned_application_ids) ? user.assigned_application_ids : []);
         setErrors({});
         setIsDialogOpen(true);
@@ -174,7 +186,7 @@ export default function UsersSettings({ users, applications }: Props) {
                     <div>
                         <Heading
                             title="Kelola Pengguna & Hak Akses"
-                            description="Kelola akun Admin Utama dan Operator CS beserta pembatasan akses aplikasi yang dapat mereka kelola."
+                            description="Kelola akun Super Admin, Admin, dan Operator CS beserta pembatasan akses aplikasi."
                         />
                     </div>
                     <Button
@@ -190,7 +202,10 @@ export default function UsersSettings({ users, applications }: Props) {
                 <div className="grid gap-4">
                     {users.map((user) => {
                         const isSelf = user.id === currentUserId;
+                        const isPrimarySuperAdmin = user.role === 'super_admin';
                         const isAdmin = user.role === 'admin';
+                        const hasFullAppAccess = isPrimarySuperAdmin || isAdmin;
+                        const canModifyTarget = !isPrimarySuperAdmin || canManageSuperAdmin;
                         const userAssignedApps = applications.filter((app) =>
                             user.assigned_application_ids?.includes(app.id)
                         );
@@ -221,13 +236,22 @@ export default function UsersSettings({ users, applications }: Props) {
                                                 </Badge>
                                             )}
                                             <Badge
-                                                className={`text-[10px] py-0 px-2 font-bold ${
-                                                    isAdmin
-                                                        ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                                                        : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                                className={`text-[10px] py-0 px-2 font-bold gap-1 ${
+                                                    isPrimarySuperAdmin
+                                                        ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                                                        : isAdmin
+                                                          ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                                                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                                                 }`}
                                             >
-                                                {isAdmin ? 'Admin Utama' : 'Operator CS'}
+                                                {isPrimarySuperAdmin && <Crown className="size-3" />}
+                                                <span>
+                                                    {isPrimarySuperAdmin
+                                                        ? 'Super Admin'
+                                                        : isAdmin
+                                                          ? 'Admin'
+                                                          : 'Operator CS'}
+                                                </span>
                                             </Badge>
                                         </div>
 
@@ -243,10 +267,12 @@ export default function UsersSettings({ users, applications }: Props) {
                                             <span className="text-[11px] font-semibold text-muted-foreground">
                                                 Akses Aplikasi:
                                             </span>
-                                            {isAdmin ? (
+                                            {hasFullAppAccess ? (
                                                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20">
                                                     <CheckCircle2 className="size-3" />
-                                                    Semua Aplikasi (Akses Penuh)
+                                                    {isPrimarySuperAdmin
+                                                        ? 'Semua Aplikasi + Tambah Aplikasi'
+                                                        : 'Semua Aplikasi (Akses Penuh)'}
                                                 </span>
                                             ) : userAssignedApps.length > 0 ? (
                                                 userAssignedApps.map((app) => (
@@ -267,32 +293,34 @@ export default function UsersSettings({ users, applications }: Props) {
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => handleOpenEdit(user)}
-                                        className="h-8 rounded-xl text-xs font-semibold gap-1.5 cursor-pointer"
-                                    >
-                                        <Edit2 className="size-3.5" />
-                                        <span>Edit</span>
-                                    </Button>
-
-                                    {!isSelf && (
+                                {canModifyTarget && (
+                                    <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
                                         <Button
-                                            variant="ghost"
+                                            variant="outline"
                                             size="sm"
-                                            onClick={() => {
-                                                setUserToDelete(user);
-                                                setIsDeleteOpen(true);
-                                            }}
-                                            className="h-8 rounded-xl text-xs font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer gap-1.5"
+                                            onClick={() => handleOpenEdit(user)}
+                                            className="h-8 rounded-xl text-xs font-semibold gap-1.5 cursor-pointer"
                                         >
-                                            <Trash2 className="size-3.5" />
-                                            <span>Hapus</span>
+                                            <Edit2 className="size-3.5" />
+                                            <span>Edit</span>
                                         </Button>
-                                    )}
-                                </div>
+
+                                        {!isSelf && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => {
+                                                    setUserToDelete(user);
+                                                    setIsDeleteOpen(true);
+                                                }}
+                                                className="h-8 rounded-xl text-xs font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer gap-1.5"
+                                            >
+                                                <Trash2 className="size-3.5" />
+                                                <span>Hapus</span>
+                                            </Button>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         );
                     })}
@@ -390,7 +418,7 @@ export default function UsersSettings({ users, applications }: Props) {
                         {/* ROLE SELECTION */}
                         <div className="space-y-2 pt-1">
                             <Label className="text-xs font-semibold">Role & Hak Akses</Label>
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className={`grid grid-cols-1 gap-2.5 ${canManageSuperAdmin ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                                 {/* OPERATOR CS */}
                                 <div
                                     onClick={() => setRole('operator')}
@@ -410,11 +438,11 @@ export default function UsersSettings({ users, applications }: Props) {
                                         )}
                                     </div>
                                     <p className="text-[10px] text-muted-foreground leading-snug">
-                                        Hanya balas chat pada aplikasi yang dipilih. Tidak bisa tambah/hapus bot.
+                                        Hanya balas chat pada aplikasi yang dipilih & atur automate.
                                     </p>
                                 </div>
 
-                                {/* ADMIN UTAMA */}
+                                {/* ADMIN BIASA */}
                                 <div
                                     onClick={() => setRole('admin')}
                                     className={`flex flex-col gap-1 p-3 rounded-xl border cursor-pointer transition-all ${
@@ -426,16 +454,41 @@ export default function UsersSettings({ users, applications }: Props) {
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
                                             <ShieldCheck className="size-3.5 text-indigo-500" />
-                                            <span>Admin Utama</span>
+                                            <span>Admin</span>
                                         </div>
                                         {role === 'admin' && (
                                             <Check className="size-3.5 text-indigo-500" />
                                         )}
                                     </div>
                                     <p className="text-[10px] text-muted-foreground leading-snug">
-                                        Akses penuh: buat/hapus bot, kelola pengguna lain, dan akses semua chat.
+                                        Kelola semua aplikasi, bot settings, chat & pengguna (tanpa tambah aplikasi).
                                     </p>
                                 </div>
+
+                                {/* SUPER ADMIN */}
+                                {canManageSuperAdmin && (
+                                    <div
+                                        onClick={() => setRole('super_admin')}
+                                        className={`flex flex-col gap-1 p-3 rounded-xl border cursor-pointer transition-all ${
+                                            role === 'super_admin'
+                                                ? 'border-amber-500 bg-amber-500/10 text-foreground ring-1 ring-amber-500'
+                                                : 'border-border bg-card/50 hover:bg-muted/50 text-muted-foreground'
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
+                                                <Crown className="size-3.5 text-amber-500" />
+                                                <span>Super Admin</span>
+                                            </div>
+                                            {role === 'super_admin' && (
+                                                <Check className="size-3.5 text-amber-500" />
+                                            )}
+                                        </div>
+                                        <p className="text-[10px] text-muted-foreground leading-snug">
+                                            Semua hak Admin ditambah izin membuat & menambah aplikasi baru.
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
