@@ -1,11 +1,22 @@
+import { useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Bot,
     Check,
     ChevronsUpDown,
+    Copy,
     Plus,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -15,6 +26,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     SidebarMenu,
     SidebarMenuButton,
@@ -29,6 +42,22 @@ export function AppSwitcher() {
     const { state } = useSidebar();
     const isMobile = useIsMobile();
     const canCreateApplications = auth?.user?.role === 'super_admin';
+
+    const [dropdownOpen, setDropdownOpen] = useState(false);
+    const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
+    const [dupName, setDupName] = useState('');
+    const [dupAppId, setDupAppId] = useState('');
+    const [manualDupAppId, setManualDupAppId] = useState(false);
+    const [dupProcessing, setDupProcessing] = useState(false);
+    const [dupErrors, setDupErrors] = useState<Record<string, string>>({});
+
+    const slugify = (text: string) =>
+        text
+            .toLowerCase()
+            .trim()
+            .replace(/\s+/g, '-')
+            .replace(/[^\w-]+/g, '')
+            .replace(/--+/g, '-');
 
     const appList: ApplicationSummary[] = Array.isArray(allApplications)
         ? allApplications
@@ -56,10 +85,45 @@ export function AppSwitcher() {
         );
     };
 
+    const handleOpenDuplicate = () => {
+        if (!currentApp) return;
+        setDupName(`${currentApp.name} (Copy)`);
+        setDupAppId(`${currentApp.app_id}-copy`);
+        setManualDupAppId(false);
+        setDupErrors({});
+        setIsDuplicateOpen(true);
+    };
+
+    const handleSubmitDuplicate = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!currentApp) return;
+        setDupProcessing(true);
+        setDupErrors({});
+
+        router.post(
+            `/admin/applications/${currentApp.id}/duplicate`,
+            {
+                name: dupName,
+                app_id: dupAppId,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setIsDuplicateOpen(false);
+                    setDupProcessing(false);
+                },
+                onError: (errors) => {
+                    setDupErrors(errors);
+                    setDupProcessing(false);
+                },
+            }
+        );
+    };
+
     return (
         <SidebarMenu>
             <SidebarMenuItem>
-                <DropdownMenu>
+                <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
                             size="lg"
@@ -170,18 +234,116 @@ export function AppSwitcher() {
                             <>
                                 <DropdownMenuSeparator className="my-1" />
                                 <DropdownMenuItem asChild className="cursor-pointer rounded-lg px-2 py-1.5 text-xs">
-                                    <Link href="/applications/create" className="flex items-center gap-2 text-foreground font-medium">
+                                    <Link href="/admin/applications/create" className="flex items-center gap-2 text-foreground font-medium">
                                         <div className="flex size-5 items-center justify-center rounded-md bg-primary/10 text-primary">
                                             <Plus className="size-3.5" />
                                         </div>
                                         <span>Tambah Aplikasi Baru</span>
                                     </Link>
                                 </DropdownMenuItem>
+
+                                {currentApp && (
+                                    <DropdownMenuItem
+                                        onSelect={(e) => {
+                                            e.preventDefault();
+                                            setDropdownOpen(false);
+                                            handleOpenDuplicate();
+                                        }}
+                                        className="flex items-center gap-2 cursor-pointer rounded-lg px-2 py-1.5 text-xs text-foreground font-medium"
+                                    >
+                                        <div className="flex size-5 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                                            <Copy className="size-3.5" />
+                                        </div>
+                                        <span>Duplikat Aplikasi Ini</span>
+                                    </DropdownMenuItem>
+                                )}
                             </>
                         )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             </SidebarMenuItem>
+
+            <Dialog open={isDuplicateOpen} onOpenChange={setIsDuplicateOpen}>
+                <DialogContent className="max-w-md rounded-2xl p-6">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-bold flex items-center gap-2">
+                            <Copy className="size-4 text-amber-600" />
+                            <span>Duplikat Aplikasi Chatbot</span>
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground">
+                            Menyalin seluruh pengaturan bot, tampilan widget, topik chat, automate, knowledge base, serta file gambar (dengan nama dan URI file baru) dari{' '}
+                            <strong className="text-foreground">{currentApp?.name}</strong>.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={handleSubmitDuplicate} className="space-y-4 pt-2">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="dup-app-name" className="text-xs font-semibold">
+                                Nama Aplikasi Baru
+                            </Label>
+                            <Input
+                                id="dup-app-name"
+                                value={dupName}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setDupName(val);
+                                    if (!manualDupAppId) {
+                                        setDupAppId(slugify(val));
+                                    }
+                                }}
+                                required
+                                className="h-9 rounded-xl text-xs"
+                                placeholder="Nama aplikasi baru"
+                            />
+                            {dupErrors.name && (
+                                <p className="text-[11px] text-destructive">{dupErrors.name}</p>
+                            )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="dup-app-id" className="text-xs font-semibold">
+                                App ID (Slug URL Unik)
+                            </Label>
+                            <Input
+                                id="dup-app-id"
+                                value={dupAppId}
+                                onChange={(e) => {
+                                    setManualDupAppId(true);
+                                    setDupAppId(slugify(e.target.value));
+                                }}
+                                required
+                                className="h-9 rounded-xl text-xs font-mono"
+                                placeholder="app-id-baru"
+                            />
+                            <p className="text-[11px] text-muted-foreground">
+                                URL Chat baru: <code className="font-mono">/chat/{dupAppId || 'app-id'}</code>
+                            </p>
+                            {dupErrors.app_id && (
+                                <p className="text-[11px] text-destructive">{dupErrors.app_id}</p>
+                            )}
+                        </div>
+
+                        <DialogFooter className="pt-3 border-t border-border/60 gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setIsDuplicateOpen(false)}
+                                className="rounded-xl text-xs font-semibold cursor-pointer"
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={dupProcessing}
+                                className="rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-xs cursor-pointer gap-1.5"
+                            >
+                                <Copy className="size-3.5" />
+                                <span>{dupProcessing ? 'Menduplikat...' : 'Duplikat Sekarang'}</span>
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </SidebarMenu>
     );
 }

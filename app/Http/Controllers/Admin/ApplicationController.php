@@ -7,8 +7,10 @@ use App\Http\Requests\StoreApplicationRequest;
 use App\Http\Requests\UpdateApplicationRequest;
 use App\Models\Application;
 use App\Models\SystemSetting;
+use App\Services\ApplicationDuplicator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -98,6 +100,39 @@ class ApplicationController extends Controller
         return redirect()
             ->route('dashboard')
             ->with('success', "Aplikasi '{$application->name}' berhasil dibuat.");
+    }
+
+    /**
+     * Duplicate an existing application with all settings, cloned media URIs, and knowledge base.
+     */
+    public function duplicate(Request $request, Application $application, ApplicationDuplicator $duplicator): RedirectResponse
+    {
+        abort_if(! $request->user()?->canCreateApplications(), 403, 'Hanya Super Admin yang berhak menduplikat aplikasi.');
+
+        $rawAppId = trim((string) $request->input('app_id', ''));
+        if ($rawAppId !== '') {
+            $request->merge(['app_id' => Str::slug($rawAppId)]);
+        }
+
+        $validated = $request->validate([
+            'name' => ['nullable', 'string', 'max:100'],
+            'app_id' => ['nullable', 'string', 'max:50', 'alpha_dash:ascii', 'unique:applications,app_id'],
+        ], [
+            'app_id.unique' => 'App ID sudah digunakan oleh aplikasi lain.',
+            'app_id.alpha_dash' => 'App ID hanya boleh berisi huruf, angka, tanda hubung (-), dan garis bawah (_).',
+        ]);
+
+        $duplicated = $duplicator->duplicate(
+            $application,
+            $validated['name'] ?? null,
+            $validated['app_id'] ?? null,
+        );
+
+        $request->session()->put('current_app_id', $duplicated->app_id);
+
+        return redirect()
+            ->route('setting')
+            ->with('success', "Aplikasi '{$application->name}' berhasil diduplikat menjadi '{$duplicated->name}'.");
     }
 
     /**

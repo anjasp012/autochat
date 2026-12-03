@@ -101,6 +101,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('applications', [ApplicationController::class, 'store'])->name('applications.store');
     Route::post('admin/applications', [ApplicationController::class, 'store']);
 
+    Route::post('applications/{application}/duplicate', [ApplicationController::class, 'duplicate'])->name('applications.duplicate');
+    Route::post('admin/applications/{application}/duplicate', [ApplicationController::class, 'duplicate']);
+
     Route::get('applications/{application}/edit', [ApplicationController::class, 'edit'])->name('applications.edit');
     Route::get('admin/applications/{application}/edit', [ApplicationController::class, 'edit']);
 

@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\Application;
+use App\Models\KnowledgeSource;
 use App\Models\User;
 use Database\Seeders\SuperAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -427,4 +429,120 @@ test('SuperAdminSeeder creates default super_admin user cleanly', function () {
     expect($seeded->is_admin)->toBeTrue();
     expect($seeded->canCreateApplications())->toBeTrue();
     expect($this->admin->canCreateApplications())->toBeFalse();
+});
+
+test('super_admin can duplicate application with copied settings, cloned image files, new URIs, and knowledge base', function () {
+    Storage::fake('public');
+
+    $originalIconBytes = 'fake-png-icon-binary-bytes';
+    Storage::disk('public')->put('app_media/source-bot/icon-original.png', $originalIconBytes);
+
+    $base64BannerBytes = 'fake-webp-banner-binary-bytes';
+    $dataUriBanner = 'data:image/webp;base64,'.base64_encode($base64BannerBytes);
+
+    $source = Application::factory()->create([
+        'name' => 'Lord August Official',
+        'app_id' => 'lord-august',
+        'description' => 'Bot layanan resmi.',
+        'welcome_message' => 'Selamat datang di Lord August!',
+        'system_prompt' => 'Jawab dengan sopan.',
+        'temperature' => 0.65,
+        'max_tokens' => 3000,
+        'is_active' => true,
+        'chat_settings' => [
+            'bg_color' => '#101010',
+            'header_color' => '#FFD200',
+            'custom_icon_url' => '/storage/app_media/source-bot/icon-original.png',
+            'banner_image_url' => $dataUriBanner,
+            'favicon_url' => 'https://cdn.example.com/favicon.png',
+            'selected_avatars' => ['/images/avatars/cs-1.png'],
+            'canned_responses' => [
+                ['id' => 'cr-1', 'shortcut' => 'halo', 'content' => 'Halo bosku!', 'scope' => 'shared'],
+            ],
+        ],
+    ]);
+
+    $kbSource = KnowledgeSource::create([
+        'application_id' => $source->id,
+        'url' => 'https://example.com/faq',
+        'title' => 'FAQ Utama',
+        'crawl_status' => 'completed',
+        'total_chunks' => 1,
+    ]);
+    $kbSource->chunks()->create([
+        'application_id' => $source->id,
+        'content' => 'Minimal deposit adalah 10.000.',
+        'metadata' => ['section' => 'deposit'],
+    ]);
+
+    $response = $this->actingAs($this->superAdmin)
+        ->post("/admin/applications/{$source->id}/duplicate", [
+            'name' => 'Lord August Mirror',
+            'app_id' => 'lord-august-mirror',
+        ]);
+
+    $response->assertRedirect('/setting');
+    $response->assertSessionHas('current_app_id', 'lord-august-mirror');
+
+    $copy = Application::where('app_id', 'lord-august-mirror')->firstOrFail();
+
+    expect($copy->id)->not->toBe($source->id);
+    expect($copy->name)->toBe('Lord August Mirror');
+    expect($copy->description)->toBe('Bot layanan resmi.');
+    expect($copy->welcome_message)->toBe('Selamat datang di Lord August!');
+    expect($copy->system_prompt)->toBe('Jawab dengan sopan.');
+    expect($copy->temperature)->toBe(0.65);
+    expect($copy->max_tokens)->toBe(3000);
+    expect($copy->is_active)->toBeTrue();
+
+    // Non-file settings & external URLs preserved accurately
+    expect($copy->chat_settings['bg_color'])->toBe('#101010');
+    expect($copy->chat_settings['header_color'])->toBe('#FFD200');
+    expect($copy->chat_settings['favicon_url'])->toBe('https://cdn.example.com/favicon.png');
+    expect($copy->chat_settings['selected_avatars'])->toBe(['/images/avatars/cs-1.png']);
+    expect($copy->chat_settings['canned_responses'][0]['shortcut'])->toBe('halo');
+
+    // Stored /storage image copied to a new file & URI with identical bytes
+    $newIconUri = $copy->chat_settings['custom_icon_url'];
+    expect($newIconUri)->not->toBe('/storage/app_media/source-bot/icon-original.png');
+    expect($newIconUri)->toStartWith('/storage/app_media/lord-august-mirror/custom-icon-url-');
+    expect($newIconUri)->toEndWith('.png');
+    $newIconDiskPath = str_replace('/storage/', '', $newIconUri);
+    Storage::disk('public')->assertExists($newIconDiskPath);
+    expect(Storage::disk('public')->get($newIconDiskPath))->toBe($originalIconBytes);
+
+    // Data URI banner materialized into a brand-new stored image file & URI with identical bytes
+    $newBannerUri = $copy->chat_settings['banner_image_url'];
+    expect($newBannerUri)->toStartWith('/storage/app_media/lord-august-mirror/banner-image-url-');
+    expect($newBannerUri)->toEndWith('.webp');
+    $newBannerDiskPath = str_replace('/storage/', '', $newBannerUri);
+    Storage::disk('public')->assertExists($newBannerDiskPath);
+    expect(Storage::disk('public')->get($newBannerDiskPath))->toBe($base64BannerBytes);
+
+    // Knowledge base duplicated independently
+    expect($copy->knowledgeSources()->count())->toBe(1);
+    expect($copy->knowledgeChunks()->count())->toBe(1);
+    expect($copy->knowledgeChunks()->first()->content)->toBe('Minimal deposit adalah 10.000.');
+});
+
+test('regular admin and operator cannot duplicate an application', function () {
+    $source = Application::factory()->create(['app_id' => 'protected-bot']);
+    $operator = User::factory()->create([
+        'role' => 'operator',
+        'is_admin' => false,
+        'assigned_application_ids' => [$source->id],
+    ]);
+
+    $this->actingAs($this->admin)
+        ->post("/admin/applications/{$source->id}/duplicate", [
+            'name' => 'Blocked Copy',
+            'app_id' => 'blocked-copy',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($operator)
+        ->post("/admin/applications/{$source->id}/duplicate")
+        ->assertForbidden();
+
+    $this->assertDatabaseMissing('applications', ['app_id' => 'blocked-copy']);
 });
