@@ -170,13 +170,10 @@ class ConversationController extends Controller
 
         $agents = $currentApp
             ? User::query()
-                ->when(! $user?->isPrimarySuperAdmin(), fn ($q) => $q->where(function ($sub) {
-                    $sub->whereNull('role')->orWhere('role', '!=', 'super_admin');
-                }))
                 ->orderBy('name')
                 ->get(['id', 'name', 'role', 'is_admin', 'assigned_application_ids'])
-                ->filter(fn (User $u) => $u->canAccessApplication($currentApp->id) || in_array($u->id, $historicalAgentIds, true))
-                ->map(fn (User $u) => [
+                ->filter(fn (User $u): bool => ($user === null || $u->isVisibleTo($user)) && ($u->canAccessApplication($currentApp->id) || in_array($u->id, $historicalAgentIds, true)))
+                ->map(fn (User $u): array => [
                     'id' => (string) $u->id,
                     'name' => $u->name,
                     'role' => $u->role,

@@ -76,6 +76,7 @@ export default function UsersSettings({
     const [assignedApps, setAssignedApps] = useState<number[]>([]);
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const isEditingSelf = editingUser !== null && editingUser.id === currentUserId;
 
     const handleOpenCreate = () => {
         setEditingUser(null);
@@ -98,8 +99,8 @@ export default function UsersSettings({
             user.role === 'super_admin'
                 ? 'super_admin'
                 : user.role === 'admin'
-                  ? 'admin'
-                  : 'operator'
+                    ? 'admin'
+                    : 'operator'
         );
         setAssignedApps(Array.isArray(user.assigned_application_ids) ? user.assigned_application_ids : []);
         setErrors({});
@@ -186,7 +187,11 @@ export default function UsersSettings({
                     <div>
                         <Heading
                             title="Kelola Pengguna & Hak Akses"
-                            description="Kelola akun Super Admin, Admin, dan Operator CS beserta pembatasan akses aplikasi."
+                            description={
+                                canManageSuperAdmin
+                                    ? 'Kelola akun Super Admin, Admin, dan Operator CS beserta pembatasan akses aplikasi.'
+                                    : 'Kelola profil Anda dan akun Operator CS untuk aplikasi yang berada di bawah kendali Anda.'
+                            }
                         />
                     </div>
                     <Button
@@ -236,21 +241,20 @@ export default function UsersSettings({
                                                 </Badge>
                                             )}
                                             <Badge
-                                                className={`text-[10px] py-0 px-2 font-bold gap-1 ${
-                                                    isPrimarySuperAdmin
+                                                className={`text-[10px] py-0 px-2 font-bold gap-1 ${isPrimarySuperAdmin
                                                         ? 'bg-amber-600 hover:bg-amber-700 text-white'
                                                         : isAdmin
-                                                          ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                                                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                                }`}
+                                                            ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                                                            : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                                    }`}
                                             >
                                                 {isPrimarySuperAdmin && <Crown className="size-3" />}
                                                 <span>
                                                     {isPrimarySuperAdmin
                                                         ? 'Super Admin'
                                                         : isAdmin
-                                                          ? 'Admin'
-                                                          : 'Operator CS'}
+                                                            ? 'Admin'
+                                                            : 'Operator CS'}
                                                 </span>
                                             </Badge>
                                         </div>
@@ -345,9 +349,13 @@ export default function UsersSettings({
                             )}
                         </DialogTitle>
                         <DialogDescription className="text-xs text-muted-foreground">
-                            {editingUser
-                                ? 'Perbarui informasi pengguna, role wewenang, dan daftar aplikasi yang diizinkan.'
-                                : 'Buat akun staf atau admin baru. Operator CS hanya dapat membalas chat pada aplikasi yang dipilih.'}
+                            {!canManageSuperAdmin && isEditingSelf
+                                ? 'Perbarui nama, email, atau kata sandi akun Anda.'
+                                : !canManageSuperAdmin
+                                    ? 'Buat atau perbarui akun Operator CS untuk aplikasi yang berada dalam hak akses Anda.'
+                                    : editingUser
+                                        ? 'Perbarui informasi pengguna, role wewenang, dan daftar aplikasi yang diizinkan.'
+                                        : 'Buat akun staf atau admin baru. Operator CS hanya dapat membalas chat pada aplikasi yang dipilih.'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -415,158 +423,164 @@ export default function UsersSettings({
                             )}
                         </div>
 
-                        {/* ROLE SELECTION */}
-                        <div className="space-y-2 pt-1">
-                            <Label className="text-xs font-semibold">Role & Hak Akses</Label>
-                            <div className={`grid grid-cols-1 gap-2.5 ${canManageSuperAdmin ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-                                {/* OPERATOR CS */}
-                                <div
-                                    onClick={() => setRole('operator')}
-                                    className={`flex flex-col gap-1 p-3 rounded-xl border cursor-pointer transition-all ${
-                                        role === 'operator'
-                                            ? 'border-emerald-500 bg-emerald-500/10 text-foreground ring-1 ring-emerald-500'
-                                            : 'border-border bg-card/50 hover:bg-muted/50 text-muted-foreground'
-                                    }`}
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
-                                            <Headphones className="size-3.5 text-emerald-500" />
-                                            <span>Operator CS</span>
-                                        </div>
-                                        {role === 'operator' && (
-                                            <Check className="size-3.5 text-emerald-500" />
-                                        )}
-                                    </div>
-                                    <p className="text-[10px] text-muted-foreground leading-snug">
-                                        Hanya balas chat pada aplikasi yang dipilih & atur automate.
-                                    </p>
-                                </div>
-
-                                {/* ADMIN BIASA */}
-                                <div
-                                    onClick={() => setRole('admin')}
-                                    className={`flex flex-col gap-1 p-3 rounded-xl border cursor-pointer transition-all ${
-                                        role === 'admin'
-                                            ? 'border-indigo-500 bg-indigo-500/10 text-foreground ring-1 ring-indigo-500'
-                                            : 'border-border bg-card/50 hover:bg-muted/50 text-muted-foreground'
-                                    }`}
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
-                                            <ShieldCheck className="size-3.5 text-indigo-500" />
-                                            <span>Admin</span>
-                                        </div>
-                                        {role === 'admin' && (
-                                            <Check className="size-3.5 text-indigo-500" />
-                                        )}
-                                    </div>
-                                    <p className="text-[10px] text-muted-foreground leading-snug">
-                                        Kelola bot settings, knowledge base, chat & pengguna pada aplikasi yang dipilih (tanpa tambah aplikasi).
-                                    </p>
-                                </div>
-
-                                {/* SUPER ADMIN */}
-                                {canManageSuperAdmin && (
-                                    <div
-                                        onClick={() => setRole('super_admin')}
-                                        className={`flex flex-col gap-1 p-3 rounded-xl border cursor-pointer transition-all ${
-                                            role === 'super_admin'
-                                                ? 'border-amber-500 bg-amber-500/10 text-foreground ring-1 ring-amber-500'
-                                                : 'border-border bg-card/50 hover:bg-muted/50 text-muted-foreground'
-                                        }`}
-                                    >
-                                        <div className="flex items-center justify-between">
-                                            <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
-                                                <Crown className="size-3.5 text-amber-500" />
-                                                <span>Super Admin</span>
+                        {(!isEditingSelf || canManageSuperAdmin) ? (
+                            <>
+                                {/* ROLE SELECTION */}
+                                <div className="space-y-2 pt-1">
+                                    <Label className="text-xs font-semibold">Role & Hak Akses</Label>
+                                    <div className={`grid grid-cols-1 gap-2.5 ${canManageSuperAdmin ? 'sm:grid-cols-3' : 'sm:grid-cols-1'}`}>
+                                        {/* OPERATOR CS */}
+                                        <div
+                                            onClick={() => setRole('operator')}
+                                            className={`flex flex-col gap-1 p-3 rounded-xl border cursor-pointer transition-all ${role === 'operator'
+                                                    ? 'border-emerald-500 bg-emerald-500/10 text-foreground ring-1 ring-emerald-500'
+                                                    : 'border-border bg-card/50 hover:bg-muted/50 text-muted-foreground'
+                                                }`}
+                                        >
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
+                                                    <Headphones className="size-3.5 text-emerald-500" />
+                                                    <span>Operator CS</span>
+                                                </div>
+                                                {role === 'operator' && (
+                                                    <Check className="size-3.5 text-emerald-500" />
+                                                )}
                                             </div>
-                                            {role === 'super_admin' && (
-                                                <Check className="size-3.5 text-amber-500" />
+                                            <p className="text-[10px] text-muted-foreground leading-snug">
+                                                Hanya balas chat pada aplikasi yang dipilih & atur automate.
+                                            </p>
+                                        </div>
+
+                                        {/* ADMIN BIASA */}
+                                        {canManageSuperAdmin && (
+                                            <div
+                                                onClick={() => setRole('admin')}
+                                                className={`flex flex-col gap-1 p-3 rounded-xl border cursor-pointer transition-all ${role === 'admin'
+                                                        ? 'border-indigo-500 bg-indigo-500/10 text-foreground ring-1 ring-indigo-500'
+                                                        : 'border-border bg-card/50 hover:bg-muted/50 text-muted-foreground'
+                                                    }`}
+                                            >
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
+                                                        <ShieldCheck className="size-3.5 text-indigo-500" />
+                                                        <span>Admin</span>
+                                                    </div>
+                                                    {role === 'admin' && (
+                                                        <Check className="size-3.5 text-indigo-500" />
+                                                    )}
+                                                </div>
+                                                <p className="text-[10px] text-muted-foreground leading-snug">
+                                                    Kelola bot settings, knowledge base, chat & operator pada aplikasi yang dipilih (tanpa tambah aplikasi).
+                                                </p>
+                                            </div>
+                                        )}
+
+                                        {/* SUPER ADMIN */}
+                                        {canManageSuperAdmin && (
+                                            <div
+                                                onClick={() => setRole('super_admin')}
+                                                className={`flex flex-col gap-1 p-3 rounded-xl border cursor-pointer transition-all ${role === 'super_admin'
+                                                        ? 'border-amber-500 bg-amber-500/10 text-foreground ring-1 ring-amber-500'
+                                                        : 'border-border bg-card/50 hover:bg-muted/50 text-muted-foreground'
+                                                    }`}
+                                            >
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
+                                                        <Crown className="size-3.5 text-amber-500" />
+                                                        <span>Super Admin</span>
+                                                    </div>
+                                                    {role === 'super_admin' && (
+                                                        <Check className="size-3.5 text-amber-500" />
+                                                    )}
+                                                </div>
+                                                <p className="text-[10px] text-muted-foreground leading-snug">
+                                                    Semua hak Admin ditambah izin membuat & menambah aplikasi baru.
+                                                </p>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* ASSIGNED APPLICATIONS (Shown for operator and regular admin) */}
+                                {role !== 'super_admin' && (
+                                    <div className="space-y-2 pt-2 border-t border-border/60">
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-xs font-semibold">
+                                                Pilih Aplikasi yang Boleh Dikelola
+                                            </Label>
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={handleSelectAllApps}
+                                                    className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
+                                                >
+                                                    Pilih Semua
+                                                </button>
+                                                <span className="text-muted-foreground text-xs">•</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleDeselectAllApps}
+                                                    className="text-[11px] text-muted-foreground hover:underline cursor-pointer"
+                                                >
+                                                    Hapus Semua
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                                            {applications.length === 0 ? (
+                                                <p className="text-xs text-muted-foreground italic py-2">
+                                                    Belum ada aplikasi yang dibuat di sistem.
+                                                </p>
+                                            ) : (
+                                                applications.map((app) => {
+                                                    const isChecked = assignedApps.includes(app.id);
+                                                    return (
+                                                        <div
+                                                            key={app.id}
+                                                            onClick={() => toggleAppAssignment(app.id)}
+                                                            className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-colors ${isChecked
+                                                                    ? 'border-emerald-500/40 bg-emerald-500/5'
+                                                                    : 'border-border bg-card hover:bg-muted/40'
+                                                                }`}
+                                                        >
+                                                            <div className="flex items-center gap-2.5">
+                                                                <Checkbox
+                                                                    checked={isChecked}
+                                                                    onCheckedChange={() => toggleAppAssignment(app.id)}
+                                                                />
+                                                                <div>
+                                                                    <div className="text-xs font-bold text-foreground">
+                                                                        {app.name}
+                                                                    </div>
+                                                                    <div className="text-[10px] text-muted-foreground font-mono">
+                                                                        {app.app_id}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <Badge
+                                                                variant="secondary"
+                                                                className="text-[10px] py-0 px-1.5 font-normal"
+                                                            >
+                                                                {app.is_active ? 'Aktif' : 'Nonaktif'}
+                                                            </Badge>
+                                                        </div>
+                                                    );
+                                                })
                                             )}
                                         </div>
-                                        <p className="text-[10px] text-muted-foreground leading-snug">
-                                            Semua hak Admin ditambah izin membuat & menambah aplikasi baru.
-                                        </p>
+                                        {errors.assigned_application_ids && (
+                                            <p className="text-[11px] text-destructive">
+                                                {errors.assigned_application_ids}
+                                            </p>
+                                        )}
                                     </div>
                                 )}
-                            </div>
-                        </div>
-
-                        {/* ASSIGNED APPLICATIONS (Shown for operator and regular admin) */}
-                        {role !== 'super_admin' && (
-                            <div className="space-y-2 pt-2 border-t border-border/60">
-                                <div className="flex items-center justify-between">
-                                    <Label className="text-xs font-semibold">
-                                        Pilih Aplikasi yang Boleh Dikelola
-                                    </Label>
-                                    <div className="flex items-center gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={handleSelectAllApps}
-                                            className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
-                                        >
-                                            Pilih Semua
-                                        </button>
-                                        <span className="text-muted-foreground text-xs">•</span>
-                                        <button
-                                            type="button"
-                                            onClick={handleDeselectAllApps}
-                                            className="text-[11px] text-muted-foreground hover:underline cursor-pointer"
-                                        >
-                                            Hapus Semua
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                                    {applications.length === 0 ? (
-                                        <p className="text-xs text-muted-foreground italic py-2">
-                                            Belum ada aplikasi yang dibuat di sistem.
-                                        </p>
-                                    ) : (
-                                        applications.map((app) => {
-                                            const isChecked = assignedApps.includes(app.id);
-                                            return (
-                                                <div
-                                                    key={app.id}
-                                                    onClick={() => toggleAppAssignment(app.id)}
-                                                    className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-colors ${
-                                                        isChecked
-                                                            ? 'border-emerald-500/40 bg-emerald-500/5'
-                                                            : 'border-border bg-card hover:bg-muted/40'
-                                                    }`}
-                                                >
-                                                    <div className="flex items-center gap-2.5">
-                                                        <Checkbox
-                                                            checked={isChecked}
-                                                            onCheckedChange={() => toggleAppAssignment(app.id)}
-                                                        />
-                                                        <div>
-                                                            <div className="text-xs font-bold text-foreground">
-                                                                {app.name}
-                                                            </div>
-                                                            <div className="text-[10px] text-muted-foreground font-mono">
-                                                                {app.app_id}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <Badge
-                                                        variant="secondary"
-                                                        className="text-[10px] py-0 px-1.5 font-normal"
-                                                    >
-                                                        {app.is_active ? 'Aktif' : 'Nonaktif'}
-                                                    </Badge>
-                                                </div>
-                                            );
-                                        })
-                                    )}
-                                </div>
-                                {errors.assigned_application_ids && (
-                                    <p className="text-[11px] text-destructive">
-                                        {errors.assigned_application_ids}
-                                    </p>
-                                )}
+                            </>
+                        ) : (
+                            <div className="rounded-xl border border-border/60 bg-muted/40 px-3 py-2.5 text-[11px] text-muted-foreground">
+                                Role dan daftar aplikasi akun Admin hanya dapat diubah oleh Super Admin.
                             </div>
                         )}
 
@@ -587,8 +601,8 @@ export default function UsersSettings({
                                 {processing
                                     ? 'Menyimpan...'
                                     : editingUser
-                                      ? 'Perbarui Pengguna'
-                                      : 'Simpan Pengguna'}
+                                        ? 'Perbarui Pengguna'
+                                        : 'Simpan Pengguna'}
                             </Button>
                         </DialogFooter>
                     </form>

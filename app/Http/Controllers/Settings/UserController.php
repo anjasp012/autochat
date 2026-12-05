@@ -23,13 +23,12 @@ class UserController extends Controller
         abort_if(! $actor?->isSuperAdmin(), 403, 'Hanya Admin Utama yang berhak mengakses kelola pengguna.');
 
         $users = User::query()
-            ->when(! $actor->isPrimarySuperAdmin(), fn ($q) => $q->where(function ($sub) {
-                $sub->whereNull('role')->orWhere('role', '!=', 'super_admin');
-            }))
             ->select(['id', 'name', 'email', 'role', 'is_admin', 'assigned_application_ids', 'created_at'])
             ->orderBy('id', 'asc')
             ->get()
-            ->map(fn (User $user) => [
+            ->filter(fn (User $user): bool => $user->isVisibleTo($actor))
+            ->values()
+            ->map(fn (User $user): array => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
@@ -59,9 +58,13 @@ class UserController extends Controller
         $actor = $request->user();
         abort_if(! $actor?->isSuperAdmin(), 403, 'Hanya Admin yang berhak menambah pengguna baru.');
 
+        if (! $actor->isPrimarySuperAdmin() && in_array($request->input('role'), ['admin', 'super_admin'], true)) {
+            abort(403, 'Hanya Super Admin yang berhak membuat akun Admin atau Super Admin.');
+        }
+
         $allowedRoles = $actor->isPrimarySuperAdmin()
             ? ['operator', 'admin', 'super_admin']
-            : ['operator', 'admin'];
+            : ['operator'];
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -106,36 +109,62 @@ class UserController extends Controller
             abort(403, 'Hanya Super Admin yang berhak mengelola akun Super Admin.');
         }
 
+        if (! $user->isVisibleTo($actor)) {
+            abort(403, 'Anda tidak berhak mengelola pengguna dari admin lain atau aplikasi di luar cakupan Anda.');
+        }
+
+        $isEditingSelfAsRegularAdmin = ! $actor->isPrimarySuperAdmin() && $user->id === $actor->id;
+        $currentTargetRole = $user->role ?: ($user->is_admin ? 'admin' : 'operator');
+
+        if (! $actor->isPrimarySuperAdmin()) {
+            if ($isEditingSelfAsRegularAdmin && $request->filled('role') && $request->input('role') !== $currentTargetRole) {
+                abort(403, 'Anda tidak dapat mengubah role akun Anda sendiri.');
+            }
+
+            if (! $isEditingSelfAsRegularAdmin && in_array($request->input('role'), ['admin', 'super_admin'], true)) {
+                abort(403, 'Hanya Super Admin yang berhak mengubah role menjadi Admin atau Super Admin.');
+            }
+        }
+
         $allowedRoles = $actor->isPrimarySuperAdmin()
             ? ['operator', 'admin', 'super_admin']
-            : ['operator', 'admin'];
+            : ($isEditingSelfAsRegularAdmin ? [$currentTargetRole] : ['operator']);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
             'password' => ['nullable', 'string', 'min:8'],
-            'role' => ['required', Rule::in($allowedRoles)],
+            'role' => [$isEditingSelfAsRegularAdmin ? 'sometimes' : 'required', 'string', Rule::in($allowedRoles)],
             'assigned_application_ids' => ['nullable', 'array'],
             'assigned_application_ids.*' => ['integer', 'exists:applications,id'],
         ]);
 
-        $isPrimarySuper = $validated['role'] === 'super_admin';
+        $effectiveRole = $validated['role'] ?? $currentTargetRole;
+        $isPrimarySuper = $effectiveRole === 'super_admin';
         $requestedAppIds = array_values(array_unique(array_map('intval', $validated['assigned_application_ids'] ?? [])));
 
         if (! $isPrimarySuper && ! $actor->hasAllApplicationAccess()) {
             $actorAppIds = array_map('intval', $actor->assigned_application_ids ?? []);
-            $existingOutOfScopeIds = array_diff(array_map('intval', $user->assigned_application_ids ?? []), $actorAppIds);
-            if (array_diff($requestedAppIds, $actorAppIds) !== []) {
-                abort(403, 'Anda hanya dapat menetapkan aplikasi yang menjadi hak akses Anda.');
+            if ($isEditingSelfAsRegularAdmin) {
+                if (array_diff($requestedAppIds, $actorAppIds) !== []) {
+                    abort(403, 'Anda hanya dapat menetapkan aplikasi yang menjadi hak akses Anda.');
+                }
+
+                $requestedAppIds = array_values(array_unique(array_map('intval', $user->assigned_application_ids ?? [])));
+            } else {
+                $existingOutOfScopeIds = array_diff(array_map('intval', $user->assigned_application_ids ?? []), $actorAppIds);
+                if (array_diff($requestedAppIds, $actorAppIds) !== []) {
+                    abort(403, 'Anda hanya dapat menetapkan aplikasi yang menjadi hak akses Anda.');
+                }
+                $requestedAppIds = array_values(array_unique(array_merge($requestedAppIds, $existingOutOfScopeIds)));
             }
-            $requestedAppIds = array_values(array_unique(array_merge($requestedAppIds, $existingOutOfScopeIds)));
         }
 
         $data = [
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'role' => $validated['role'],
-            'is_admin' => $validated['role'] !== 'operator',
+            'role' => $effectiveRole,
+            'is_admin' => $effectiveRole !== 'operator',
             'assigned_application_ids' => $isPrimarySuper ? null : $requestedAppIds,
         ];
 
@@ -158,6 +187,10 @@ class UserController extends Controller
 
         if ($user->isPrimarySuperAdmin() && ! $actor->isPrimarySuperAdmin()) {
             abort(403, 'Hanya Super Admin yang berhak menghapus akun Super Admin.');
+        }
+
+        if (! $user->isVisibleTo($actor)) {
+            abort(403, 'Anda tidak berhak menghapus pengguna dari admin lain atau aplikasi di luar cakupan Anda.');
         }
 
         if ($user->id === $actor->id) {

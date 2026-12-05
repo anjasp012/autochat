@@ -371,7 +371,7 @@ test('operator submitting empty or hash-only automate shortcut fails validation'
     $response->assertSessionHasErrors(['chat_settings.canned_responses.0.shortcut']);
 });
 
-test('super_admin can manage super_admin accounts while regular admin can only manage admin and operator', function () {
+test('super_admin can manage super_admin accounts while regular admin cannot create admin or super_admin', function () {
     $this->actingAs($this->admin)
         ->get('/settings/users')
         ->assertOk()
@@ -387,7 +387,7 @@ test('super_admin can manage super_admin accounts while regular admin can only m
             'password' => 'password123',
             'role' => 'super_admin',
         ])
-        ->assertSessionHasErrors(['role']);
+        ->assertForbidden();
 
     $this->actingAs($this->admin)
         ->put("/settings/users/{$this->superAdmin->id}", [
@@ -588,23 +588,44 @@ test('regular admin can only access assigned applications and receives forbidden
         ->assertInertia(fn ($page) => $page->has('allApplications', 2));
 });
 
-test('regular admin cannot see super_admin users or assign unauthorized applications in user management', function () {
+test('regular admin only sees self and same-scope operators while hiding peer admins, super_admin, and cross-app CS', function () {
     $assignedApp = Application::factory()->create(['app_id' => 'admin-scope-1', 'name' => 'Scope 1']);
     $unassignedApp = Application::factory()->create(['app_id' => 'admin-scope-2', 'name' => 'Scope 2']);
 
     $this->admin->update(['assigned_application_ids' => [$assignedApp->id]]);
 
-    $operator = User::factory()->create([
+    $peerAdmin = User::factory()->create([
+        'name' => 'Peer Admin Same App',
+        'role' => 'admin',
+        'is_admin' => true,
+        'assigned_application_ids' => [$assignedApp->id],
+    ]);
+
+    $sameScopeOperator = User::factory()->create([
         'name' => 'Operator Scope',
         'role' => 'operator',
         'is_admin' => false,
         'assigned_application_ids' => [$assignedApp->id],
     ]);
 
+    $otherAppOperator = User::factory()->create([
+        'name' => 'Operator Other App',
+        'role' => 'operator',
+        'is_admin' => false,
+        'assigned_application_ids' => [$unassignedApp->id],
+    ]);
+
+    $multiAppOperator = User::factory()->create([
+        'name' => 'Operator Multi App',
+        'role' => 'operator',
+        'is_admin' => false,
+        'assigned_application_ids' => [$assignedApp->id, $unassignedApp->id],
+    ]);
+
     $this->actingAs($this->admin)
         ->get('/settings/users')
         ->assertOk()
-        ->assertInertia(function ($page) use ($assignedApp, $operator) {
+        ->assertInertia(function ($page) use ($assignedApp, $peerAdmin, $sameScopeOperator, $otherAppOperator, $multiAppOperator) {
             $page->component('settings/users')
                 ->where('canManageSuperAdmin', false)
                 ->has('applications', 1)
@@ -612,47 +633,155 @@ test('regular admin cannot see super_admin users or assign unauthorized applicat
 
             $emails = collect($page->toArray()['props']['users'])->pluck('email')->all();
             expect($emails)->toContain($this->admin->email);
-            expect($emails)->toContain($operator->email);
+            expect($emails)->toContain($sameScopeOperator->email);
             expect($emails)->not->toContain($this->superAdmin->email);
+            expect($emails)->not->toContain($peerAdmin->email);
+            expect($emails)->not->toContain($otherAppOperator->email);
+            expect($emails)->not->toContain($multiAppOperator->email);
         });
 
-    // Regular admin cannot assign unassigned app IDs when creating an admin or operator
+    // Regular admin cannot create a peer admin even within own assigned apps
     $this->actingAs($this->admin)
         ->post('/settings/users', [
-            'name' => 'Escalated Admin',
-            'email' => 'escalated-admin@example.com',
-            'password' => 'password123',
-            'role' => 'admin',
-            'assigned_application_ids' => [$unassignedApp->id],
-        ])
-        ->assertForbidden();
-
-    // Creating a scoped admin within own assigned apps succeeds
-    $this->actingAs($this->admin)
-        ->post('/settings/users', [
-            'name' => 'Scoped Peer Admin',
+            'name' => 'Peer Admin Candidate',
             'email' => 'peer-admin@example.com',
             'password' => 'password123',
             'role' => 'admin',
             'assigned_application_ids' => [$assignedApp->id],
         ])
+        ->assertForbidden();
+
+    // Regular admin cannot assign unassigned app IDs when creating an operator
+    $this->actingAs($this->admin)
+        ->post('/settings/users', [
+            'name' => 'Out Scope Operator',
+            'email' => 'out-scope-operator@example.com',
+            'password' => 'password123',
+            'role' => 'operator',
+            'assigned_application_ids' => [$unassignedApp->id],
+        ])
+        ->assertForbidden();
+
+    // Creating a scoped operator within own assigned apps succeeds
+    $this->actingAs($this->admin)
+        ->post('/settings/users', [
+            'name' => 'Scoped Operator',
+            'email' => 'scoped-operator@example.com',
+            'password' => 'password123',
+            'role' => 'operator',
+            'assigned_application_ids' => [$assignedApp->id],
+        ])
         ->assertRedirect();
 
-    $peer = User::where('email', 'peer-admin@example.com')->firstOrFail();
-    expect($peer->role)->toBe('admin');
-    expect($peer->assigned_application_ids)->toBe([$assignedApp->id]);
+    $createdOperator = User::where('email', 'scoped-operator@example.com')->firstOrFail();
+    expect($createdOperator->role)->toBe('operator');
+    expect($createdOperator->assigned_application_ids)->toBe([$assignedApp->id]);
 
-    // Super Admin sees all users including super_admin and all applications
+    // Regular admin cannot update or delete hidden peer admin or cross-app CS accounts
+    foreach ([$peerAdmin, $otherAppOperator, $multiAppOperator] as $hiddenTarget) {
+        $this->actingAs($this->admin)
+            ->put("/settings/users/{$hiddenTarget->id}", [
+                'name' => 'Tampered User',
+                'email' => $hiddenTarget->email,
+                'role' => 'operator',
+                'assigned_application_ids' => [$assignedApp->id],
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($this->admin)
+            ->delete("/settings/users/{$hiddenTarget->id}")
+            ->assertForbidden();
+    }
+
+    // Regular admin cannot promote same-scope operator to admin or escalate self role
+    $this->actingAs($this->admin)
+        ->put("/settings/users/{$sameScopeOperator->id}", [
+            'name' => $sameScopeOperator->name,
+            'email' => $sameScopeOperator->email,
+            'role' => 'admin',
+            'assigned_application_ids' => [$assignedApp->id],
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($this->admin)
+        ->put("/settings/users/{$this->admin->id}", [
+            'name' => 'Updated Self Admin',
+            'email' => $this->admin->email,
+            'role' => 'super_admin',
+            'assigned_application_ids' => [$assignedApp->id],
+        ])
+        ->assertForbidden();
+
+    // Regular admin can update own name/email while keeping own role and assigned apps intact
+    $this->actingAs($this->admin)
+        ->put("/settings/users/{$this->admin->id}", [
+            'name' => 'Updated Self Admin',
+            'email' => $this->admin->email,
+            'role' => 'admin',
+            'assigned_application_ids' => [$assignedApp->id],
+        ])
+        ->assertRedirect();
+
+    expect($this->admin->fresh()->name)->toBe('Updated Self Admin');
+    expect($this->admin->fresh()->role)->toBe('admin');
+    expect($this->admin->fresh()->assigned_application_ids)->toBe([$assignedApp->id]);
+
+    // Super Admin sees all users including peer admin, super_admin, and cross-app operators
     $this->actingAs($this->superAdmin)
         ->get('/settings/users')
         ->assertOk()
-        ->assertInertia(function ($page) {
+        ->assertInertia(function ($page) use ($peerAdmin, $otherAppOperator, $multiAppOperator) {
             $page->where('canManageSuperAdmin', true)
                 ->has('applications', 2);
 
             $emails = collect($page->toArray()['props']['users'])->pluck('email')->all();
             expect($emails)->toContain($this->superAdmin->email);
             expect($emails)->toContain($this->admin->email);
+            expect($emails)->toContain($peerAdmin->email);
+            expect($emails)->toContain($otherAppOperator->email);
+            expect($emails)->toContain($multiAppOperator->email);
+        });
+});
+
+test('regular admin conversation agent filter hides peer admins and cross-app CS', function () {
+    $assignedApp = Application::factory()->create(['app_id' => 'conv-scope-1', 'name' => 'Conv Scope 1']);
+    $otherApp = Application::factory()->create(['app_id' => 'conv-scope-2', 'name' => 'Conv Scope 2']);
+
+    $this->admin->update(['assigned_application_ids' => [$assignedApp->id]]);
+
+    $peerAdmin = User::factory()->create([
+        'name' => 'Peer Conv Admin',
+        'role' => 'admin',
+        'is_admin' => true,
+        'assigned_application_ids' => [$assignedApp->id],
+    ]);
+
+    $sameScopeCs = User::factory()->create([
+        'name' => 'Same Scope CS',
+        'role' => 'operator',
+        'is_admin' => false,
+        'assigned_application_ids' => [$assignedApp->id],
+    ]);
+
+    $crossAppCs = User::factory()->create([
+        'name' => 'Cross App CS',
+        'role' => 'operator',
+        'is_admin' => false,
+        'assigned_application_ids' => [$assignedApp->id, $otherApp->id],
+    ]);
+
+    $this->actingAs($this->admin)
+        ->withSession(['admin_current_app_id' => $assignedApp->app_id])
+        ->get('/conversations')
+        ->assertOk()
+        ->assertInertia(function ($page) use ($sameScopeCs, $peerAdmin, $crossAppCs) {
+            $agentIds = collect($page->toArray()['props']['agents'])->pluck('id')->all();
+
+            expect($agentIds)->toContain((string) $this->admin->id);
+            expect($agentIds)->toContain((string) $sameScopeCs->id);
+            expect($agentIds)->not->toContain((string) $this->superAdmin->id);
+            expect($agentIds)->not->toContain((string) $peerAdmin->id);
+            expect($agentIds)->not->toContain((string) $crossAppCs->id);
         });
 });
 

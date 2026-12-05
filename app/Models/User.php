@@ -103,4 +103,27 @@ class User extends Authenticatable
 
         return in_array($applicationId, $this->assigned_application_ids, false);
     }
+
+    /**
+     * Determine whether this user should be visible to the given acting user.
+     */
+    public function isVisibleTo(self $actor): bool
+    {
+        if ($actor->isPrimarySuperAdmin()) {
+            return true;
+        }
+
+        if ($this->id === $actor->id) {
+            return true;
+        }
+
+        if ($this->isSuperAdmin()) {
+            return false;
+        }
+
+        $actorAppIds = array_map('intval', $actor->assigned_application_ids ?? []);
+        $targetAppIds = array_map('intval', $this->assigned_application_ids ?? []);
+
+        return array_diff($targetAppIds, $actorAppIds) === [];
+    }
 }
