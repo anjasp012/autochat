@@ -37,6 +37,28 @@ export const PRESET_AVATARS: PresetAvatar[] = [
     },
 ];
 
+export function resolveCsProfiles(chatSettings?: Record<string, any> | null): PresetAvatar[] {
+    const raw = Array.isArray(chatSettings?.cs_profiles) ? chatSettings.cs_profiles : [];
+
+    return PRESET_AVATARS.map((defaultAv, index) => {
+        const candidate = raw.find((item: any) => item && item.id === defaultAv.id) || raw[index];
+        const name =
+            candidate && typeof candidate.name === 'string' && candidate.name.trim() !== ''
+                ? candidate.name.trim()
+                : defaultAv.name;
+        const url =
+            candidate && typeof candidate.url === 'string' && candidate.url.trim() !== ''
+                ? candidate.url.trim()
+                : defaultAv.url;
+
+        return {
+            id: defaultAv.id,
+            name,
+            url,
+        };
+    });
+}
+
 export const DEFAULT_CHAT_TEMPLATES: ChatTemplate[] = [
     {
         id: 'tpl-1',

@@ -655,3 +655,61 @@ test('regular admin cannot see super_admin users or assign unauthorized applicat
             expect($emails)->toContain($this->admin->email);
         });
 });
+
+test('admin can customize 4 CS bot profiles and duplicator clones custom CS photos cleanly', function () {
+    Storage::fake('public');
+
+    $app = Application::factory()->create([
+        'app_id' => 'cs-profile-bot',
+        'name' => 'CS Profile Bot',
+        'system_prompt' => 'Prompt CS.',
+        'is_active' => true,
+    ]);
+    $this->admin->update(['assigned_application_ids' => [$app->id]]);
+
+    $customAvatarBytes = 'custom-cs-1-avatar-png-bytes';
+    $customAvatarDataUri = 'data:image/png;base64,'.base64_encode($customAvatarBytes);
+
+    $profiles = [
+        ['id' => 'cs1', 'name' => 'Clarissa', 'url' => $customAvatarDataUri],
+        ['id' => 'cs2', 'name' => 'Maya', 'url' => '/images/avatars/cs-2.png'],
+        ['id' => 'cs3', 'name' => 'Rika', 'url' => '/images/avatars/cs-3.png'],
+        ['id' => 'cs4', 'name' => 'Laras', 'url' => '/images/avatars/cs-4.png'],
+    ];
+
+    $this->actingAs($this->admin)
+        ->from('/setting')
+        ->put("/admin/applications/{$app->id}", [
+            'name' => 'CS Profile Bot',
+            'app_id' => 'cs-profile-bot',
+            'system_prompt' => 'Prompt CS.',
+            'is_active' => true,
+            'chat_settings' => [
+                'cs_profiles' => $profiles,
+                'selected_avatars' => [$customAvatarDataUri, '/images/avatars/cs-2.png'],
+            ],
+        ])
+        ->assertRedirect('/setting');
+
+    $saved = $app->fresh();
+    expect($saved->chat_settings['cs_profiles'][0]['name'])->toBe('Clarissa');
+    expect($saved->chat_settings['cs_profiles'][1]['name'])->toBe('Maya');
+
+    $this->actingAs($this->superAdmin)
+        ->post("/admin/applications/{$saved->id}/duplicate", [
+            'name' => 'CS Profile Bot Clone',
+            'app_id' => 'cs-profile-bot-clone',
+        ])
+        ->assertRedirect('/setting');
+
+    $cloned = Application::where('app_id', 'cs-profile-bot-clone')->firstOrFail();
+    $clonedAvatarUri = $cloned->chat_settings['cs_profiles'][0]['url'];
+
+    expect($cloned->chat_settings['cs_profiles'][0]['name'])->toBe('Clarissa');
+    expect($clonedAvatarUri)->toStartWith('/storage/app_media/cs-profile-bot-clone/cs-profile-0-');
+    expect($cloned->chat_settings['selected_avatars'][0])->toBe($clonedAvatarUri);
+    expect($cloned->chat_settings['selected_avatars'][1])->toBe('/images/avatars/cs-2.png');
+
+    Storage::disk('public')->assertExists(str_replace('/storage/', '', $clonedAvatarUri));
+    expect(Storage::disk('public')->get(str_replace('/storage/', '', $clonedAvatarUri)))->toBe($customAvatarBytes);
+});

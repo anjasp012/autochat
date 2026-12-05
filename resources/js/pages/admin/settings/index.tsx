@@ -57,7 +57,9 @@ import {
 import {
     DEFAULT_CHAT_TEMPLATES,
     PRESET_AVATARS,
+    resolveCsProfiles,
     type ChatTemplate,
+    type PresetAvatar,
 } from '@/types/chat-template';
 
 interface Props {
@@ -82,14 +84,16 @@ export default function AdminSettings({ application }: Props) {
         (Boolean(user?.is_admin) && !user?.role);
     const currentSettings = application.chat_settings || {};
 
-    // Inisialisasi 3 avatar yang dipilih (filter out unsplash lama)
+    const initialCsProfiles: PresetAvatar[] = resolveCsProfiles(currentSettings);
+
+    // Inisialisasi avatar yang dipilih (filter out unsplash lama)
     const sanitizedAvatars = (Array.isArray(currentSettings.selected_avatars) ? currentSettings.selected_avatars : [])
         .filter((url: string) => typeof url === 'string' && !url.includes('unsplash.com'));
 
     const initialAvatars: string[] =
         sanitizedAvatars.length >= 1
             ? sanitizedAvatars
-            : PRESET_AVATARS.map((a) => a.url);
+            : initialCsProfiles.map((a) => a.url);
 
     // Inisialisasi tombol cepat dinamis
     const initialQuickButtons: QuickButton[] =
@@ -139,6 +143,7 @@ export default function AdminSettings({ application }: Props) {
     const iconInputRef = useRef<HTMLInputElement>(null);
     const faviconInputRef = useRef<HTMLInputElement>(null);
     const bannerInputRef = useRef<HTMLInputElement>(null);
+    const csPhotoInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
     const { data, setData, put, processing, errors } = useForm({
         name: application.name,
@@ -163,9 +168,10 @@ export default function AdminSettings({ application }: Props) {
             splash_subtitle: currentSettings.splash_subtitle || `CHAT DENGAN TIM ${application.name.toUpperCase()}`,
             splash_description: currentSettings.splash_description || 'Ada yang Bisa Kami Bantu, Bosku?',
             header_title: currentSettings.header_title || application.name,
+            cs_profiles: initialCsProfiles,
             selected_avatars: initialAvatars,
-            cs_agent_name: currentSettings.cs_agent_name || 'Rahma',
-            cs_avatar_url: currentSettings.cs_avatar_url || PRESET_AVATARS[0].url,
+            cs_agent_name: currentSettings.cs_agent_name || initialCsProfiles[0].name,
+            cs_avatar_url: currentSettings.cs_avatar_url || initialCsProfiles[0].url,
             chat_templates: Array.isArray(currentSettings.chat_templates) && currentSettings.chat_templates.length > 0
                 ? currentSettings.chat_templates
                 : DEFAULT_CHAT_TEMPLATES,
@@ -217,6 +223,178 @@ export default function AdminSettings({ application }: Props) {
         }
 
         updateChatSetting('selected_avatars', currentList);
+    };
+
+    const currentCsProfiles: PresetAvatar[] =
+        Array.isArray(data.chat_settings.cs_profiles) && data.chat_settings.cs_profiles.length > 0
+            ? data.chat_settings.cs_profiles
+            : PRESET_AVATARS;
+
+    const handleUpdateCsName = (id: string, nextName: string) => {
+        setData((prev) => {
+            const profiles: PresetAvatar[] = Array.isArray(prev.chat_settings.cs_profiles)
+                ? prev.chat_settings.cs_profiles
+                : PRESET_AVATARS;
+            const nextProfiles = profiles.map((p) => (p.id === id ? { ...p, name: nextName } : p));
+            const firstProfileName = nextProfiles[0]?.name || prev.chat_settings.cs_agent_name;
+
+            return {
+                ...prev,
+                chat_settings: {
+                    ...prev.chat_settings,
+                    cs_profiles: nextProfiles,
+                    cs_agent_name: id === profiles[0]?.id ? nextName : firstProfileName,
+                },
+            };
+        });
+    };
+
+    const readResizedAvatarDataUrl = (file: File): Promise<string> => {
+        return new Promise((resolve) => {
+            const readRaw = () => {
+                const reader = new FileReader();
+                reader.onload = (ev) => resolve(String(ev.target?.result || ''));
+                reader.readAsDataURL(file);
+            };
+
+            if (file.type === 'image/svg+xml' || typeof document === 'undefined') {
+                readRaw();
+                return;
+            }
+
+            const objectUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const maxSize = 256;
+                    const scale = Math.min(1, maxSize / Math.max(img.width || maxSize, img.height || maxSize));
+                    const targetW = Math.max(1, Math.round(img.width * scale));
+                    const targetH = Math.max(1, Math.round(img.height * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = targetW;
+                    canvas.height = targetH;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) {
+                        URL.revokeObjectURL(objectUrl);
+                        readRaw();
+                        return;
+                    }
+                    ctx.drawImage(img, 0, 0, targetW, targetH);
+                    const mime = file.type === 'image/png' || file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+                    const out = canvas.toDataURL(mime, 0.88);
+                    URL.revokeObjectURL(objectUrl);
+                    resolve(out);
+                } catch {
+                    URL.revokeObjectURL(objectUrl);
+                    readRaw();
+                }
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(objectUrl);
+                readRaw();
+            };
+            img.src = objectUrl;
+        });
+    };
+
+    const handleCsPhotoUpload = async (id: string, e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+
+        const nextUrl = await readResizedAvatarDataUrl(file);
+        if (!nextUrl) return;
+
+        setData((prev) => {
+            const profiles: PresetAvatar[] = Array.isArray(prev.chat_settings.cs_profiles)
+                ? prev.chat_settings.cs_profiles
+                : PRESET_AVATARS;
+            const target = profiles.find((p) => p.id === id);
+            if (!target) return prev;
+
+            const oldUrl = target.url;
+            const nextProfiles = profiles.map((p) => (p.id === id ? { ...p, url: nextUrl } : p));
+            const prevSelected: string[] = Array.isArray(prev.chat_settings.selected_avatars)
+                ? prev.chat_settings.selected_avatars
+                : [];
+            const nextSelected = prevSelected.includes(oldUrl)
+                ? prevSelected.map((u) => (u === oldUrl ? nextUrl : u))
+                : prevSelected;
+
+            return {
+                ...prev,
+                chat_settings: {
+                    ...prev.chat_settings,
+                    cs_profiles: nextProfiles,
+                    selected_avatars: nextSelected,
+                    cs_avatar_url:
+                        prev.chat_settings.cs_avatar_url === oldUrl
+                            ? nextUrl
+                            : prev.chat_settings.cs_avatar_url,
+                },
+            };
+        });
+    };
+
+    const handleResetSingleCsProfile = (id: string) => {
+        const defaultPreset = PRESET_AVATARS.find((p) => p.id === id);
+        if (!defaultPreset) return;
+
+        setData((prev) => {
+            const profiles: PresetAvatar[] = Array.isArray(prev.chat_settings.cs_profiles)
+                ? prev.chat_settings.cs_profiles
+                : PRESET_AVATARS;
+            const target = profiles.find((p) => p.id === id);
+            const oldUrl = target?.url;
+            const nextProfiles = profiles.map((p) => (p.id === id ? { ...defaultPreset } : p));
+            const prevSelected: string[] = Array.isArray(prev.chat_settings.selected_avatars)
+                ? prev.chat_settings.selected_avatars
+                : [];
+            const nextSelected =
+                oldUrl && prevSelected.includes(oldUrl)
+                    ? prevSelected.map((u) => (u === oldUrl ? defaultPreset.url : u))
+                    : prevSelected;
+
+            return {
+                ...prev,
+                chat_settings: {
+                    ...prev.chat_settings,
+                    cs_profiles: nextProfiles,
+                    selected_avatars: nextSelected,
+                },
+            };
+        });
+    };
+
+    const handleResetAllCsProfiles = () => {
+        setData((prev) => {
+            const profiles: PresetAvatar[] = Array.isArray(prev.chat_settings.cs_profiles)
+                ? prev.chat_settings.cs_profiles
+                : PRESET_AVATARS;
+            const prevSelected: string[] = Array.isArray(prev.chat_settings.selected_avatars)
+                ? prev.chat_settings.selected_avatars
+                : [];
+            const urlMap = new Map<string, string>();
+            profiles.forEach((p, idx) => {
+                if (PRESET_AVATARS[idx]) {
+                    urlMap.set(p.url, PRESET_AVATARS[idx].url);
+                }
+            });
+            const nextSelected = prevSelected
+                .map((u) => urlMap.get(u) ?? u)
+                .filter((v, i, arr) => arr.indexOf(v) === i);
+
+            return {
+                ...prev,
+                chat_settings: {
+                    ...prev.chat_settings,
+                    cs_profiles: [...PRESET_AVATARS],
+                    selected_avatars: nextSelected.length > 0 ? nextSelected : PRESET_AVATARS.map((p) => p.url),
+                    cs_agent_name: PRESET_AVATARS[0].name,
+                    cs_avatar_url: PRESET_AVATARS[0].url,
+                },
+            };
+        });
     };
 
     // Handler Template Chat & Topik Formulir Awal
@@ -1050,20 +1228,32 @@ export default function AdminSettings({ application }: Props) {
                                 </CardContent>
                             </Card>
 
-                            {/* 4. GALERI FOTO PROFIL CS (4 CS: Rahma, Nindy, Rosa, Intan) */}
+                            {/* 4. GALERI FOTO & NAMA PROFIL CS (4 CS yang bisa diubah) */}
                             <Card>
                                 <CardHeader className="pb-3">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
                                         <CardTitle className="text-sm font-bold flex items-center gap-2">
                                             <Users className="size-4 text-amber-500" />
-                                            <span>Foto Profil Customer Service (CS)</span>
+                                            <span>Foto & Nama Profil Customer Service (CS)</span>
                                         </CardTitle>
-                                        <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full">
-                                            Terpilih di Header: {currentAvatars.length} / {PRESET_AVATARS.length} Foto
-                                        </span>
+                                        <div className="flex items-center gap-2">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={handleResetAllCsProfiles}
+                                                className="h-7 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                                            >
+                                                <RotateCcw className="size-3 mr-1" />
+                                                Reset Default
+                                            </Button>
+                                            <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full">
+                                                Terpilih di Header: {currentAvatars.length} / {currentCsProfiles.length} Foto
+                                            </span>
+                                        </div>
                                     </div>
                                     <CardDescription className="text-xs">
-                                        Pilih avatar untuk Customer Service (Rahma, Nindy, Rosa, Intan). Foto yang dicentang akan ditampilkan rapi berjejer di header livechat (bisa pilih semua).
+                                        Ubah foto dan nama masing-masing CS Bot, lalu klik avatar untuk memilih siapa saja yang ditampilkan di header livechat.
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
@@ -1076,48 +1266,105 @@ export default function AdminSettings({ application }: Props) {
 
                                     <div className="space-y-2 pt-1">
                                         <Label className="text-xs font-semibold text-muted-foreground block">
-                                            Klik foto di bawah untuk memilih Avatar yang tampil di Header Beranda (bisa pilih semua atau sebagian):
+                                            Klik foto untuk tampil/sembunyikan di Header, atau edit nama & ganti foto masing-masing CS:
                                         </Label>
-                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                            {PRESET_AVATARS.map((av) => {
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                            {currentCsProfiles.map((av, idx) => {
+                                                const defaultPreset = PRESET_AVATARS[idx];
                                                 const isSelected = currentAvatars.includes(av.url);
                                                 const selectedIndex = currentAvatars.indexOf(av.url);
+                                                const isModified =
+                                                    Boolean(defaultPreset) &&
+                                                    (av.url !== defaultPreset.url || av.name !== defaultPreset.name);
 
                                                 return (
-                                                    <button
+                                                    <div
                                                         key={av.id}
-                                                        type="button"
-                                                        onClick={() => handleToggleAvatar(av.url)}
-                                                        className={`group relative flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all cursor-pointer ${isSelected
-                                                            ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 shadow-sm scale-102'
-                                                            : 'border-border/70 hover:border-amber-400 bg-card opacity-70 hover:opacity-100'
+                                                        className={`relative flex flex-col items-center gap-2.5 p-3 rounded-2xl border-2 transition-all ${isSelected
+                                                            ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/35 shadow-sm'
+                                                            : 'border-border/70 bg-card opacity-85 hover:opacity-100'
                                                             }`}
                                                     >
-                                                        <div className="relative size-16 rounded-full overflow-hidden ring-2 ring-background shadow-xs">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleToggleAvatar(av.url)}
+                                                            title={isSelected ? 'Aktif di header (klik untuk nonaktifkan)' : 'Nonaktif (klik untuk tampilkan di header)'}
+                                                            className="group relative size-16 rounded-full overflow-hidden ring-2 ring-background shadow-xs cursor-pointer"
+                                                        >
                                                             <img
                                                                 src={av.url}
-                                                                alt={av.name}
+                                                                alt={av.name || `CS ${idx + 1}`}
                                                                 className="size-full object-cover"
+                                                                onError={(e) => {
+                                                                    if (defaultPreset?.url) {
+                                                                        (e.currentTarget as HTMLImageElement).src = defaultPreset.url;
+                                                                    }
+                                                                }}
                                                             />
-                                                            {isSelected && (
-                                                                <div className="absolute inset-0 bg-emerald-900/40 flex items-center justify-center">
+                                                            {isSelected ? (
+                                                                <div className="absolute inset-0 bg-emerald-900/35 flex items-center justify-center">
                                                                     <div className="flex size-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xs">
                                                                         <Check className="size-3.5 stroke-3" />
                                                                     </div>
                                                                 </div>
+                                                            ) : (
+                                                                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center" />
                                                             )}
+                                                        </button>
+
+                                                        <div className="w-full space-y-1.5">
+                                                            <Input
+                                                                value={av.name}
+                                                                onChange={(e) => handleUpdateCsName(av.id, e.target.value)}
+                                                                maxLength={40}
+                                                                placeholder={defaultPreset?.name || `CS ${idx + 1}`}
+                                                                aria-label={`Nama CS ${idx + 1}`}
+                                                                className="h-7 text-center text-xs font-bold rounded-lg bg-background/90 px-2"
+                                                            />
+
+                                                            <input
+                                                                ref={(el) => {
+                                                                    csPhotoInputRefs.current[av.id] = el;
+                                                                }}
+                                                                type="file"
+                                                                accept="image/*"
+                                                                onChange={(e) => handleCsPhotoUpload(av.id, e)}
+                                                                className="hidden"
+                                                            />
+
+                                                            <div className="flex items-center gap-1">
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={() => csPhotoInputRefs.current[av.id]?.click()}
+                                                                    className="h-7 px-2 text-[10px] font-semibold gap-1 rounded-lg cursor-pointer flex-1"
+                                                                >
+                                                                    <Upload className="size-3" />
+                                                                    <span>Ganti Foto</span>
+                                                                </Button>
+
+                                                                {isModified && (
+                                                                    <Button
+                                                                        type="button"
+                                                                        size="icon"
+                                                                        variant="ghost"
+                                                                        onClick={() => handleResetSingleCsProfile(av.id)}
+                                                                        title="Reset ke foto & nama bawaan"
+                                                                        className="size-7 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+                                                                    >
+                                                                        <RotateCcw className="size-3" />
+                                                                    </Button>
+                                                                )}
+                                                            </div>
                                                         </div>
 
-                                                        <span className="text-xs font-bold truncate max-w-full">
-                                                            {av.name}
-                                                        </span>
-
                                                         {isSelected && (
-                                                            <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-emerald-600 text-white text-[9px] font-bold shadow-2xs">
+                                                            <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-emerald-600 text-white text-[9px] font-bold shadow-2xs">
                                                                 #{selectedIndex + 1}
                                                             </span>
                                                         )}
-                                                    </button>
+                                                    </div>
                                                 );
                                             })}
                                         </div>

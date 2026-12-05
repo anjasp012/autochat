@@ -34,7 +34,9 @@ import { formatCurrentWibDateTime, formatWibDateTime } from '@/lib/datetime';
 import {
     DEFAULT_CHAT_TEMPLATES,
     PRESET_AVATARS,
+    resolveCsProfiles,
     type ChatTemplate,
+    type PresetAvatar,
 } from '@/types/chat-template';
 
 interface ChatMessage {
@@ -94,22 +96,37 @@ export default function ChatShow({
     const splashDescription = cs.splash_description || 'Ada yang Bisa Kami Bantu, Bosku?';
     const headerTitle = cs.header_title || application.name;
 
-    // 4 CS Avatars: Rahma, Nindy, Rosa, Intan
-    const defaultAvatars = [
-        '/images/avatars/cs-1.png',
-        '/images/avatars/cs-2.png',
-        '/images/avatars/cs-3.png',
-        '/images/avatars/cs-4.png',
-    ];
+    // 4 CS Avatars yang dapat dikustomisasi dari CMS Admin (default: Rahma, Nindy, Rosa, Intan)
+    const csProfiles = resolveCsProfiles(cs);
 
-    const activeAvatars: string[] =
+    const selectedAvatarUrls: string[] =
         Array.isArray(cs.selected_avatars) && cs.selected_avatars.length > 0
             ? cs.selected_avatars.filter((url: string) => typeof url === 'string' && !url.includes('unsplash.com'))
             : [];
 
-    if (activeAvatars.length === 0) {
-        activeAvatars.push(...defaultAvatars);
-    }
+    const matchedProfiles =
+        selectedAvatarUrls.length > 0
+            ? csProfiles.filter((p) => selectedAvatarUrls.includes(p.url))
+            : [];
+
+    const activeProfiles: PresetAvatar[] =
+        matchedProfiles.length > 0 ? matchedProfiles : csProfiles;
+
+    const resolveLatestCsProfile = (saved?: Partial<PresetAvatar> | null): PresetAvatar | null => {
+        if (!saved) return null;
+        if (saved.id) {
+            const byId = csProfiles.find((p) => p.id === saved.id);
+            if (byId) return byId;
+        }
+        if (saved.name && saved.url) {
+            return {
+                id: saved.id || 'cs1',
+                name: saved.name,
+                url: saved.url,
+            };
+        }
+        return null;
+    };
 
     // CS Aktif diacak per percakapan baru dari avatar yang aktif dan dikunci untuk seluruh percakapan tersebut
     const [assignedCs, setAssignedCs] = useState<PresetAvatar>(() => {
@@ -118,15 +135,14 @@ export default function ChatShow({
                 const raw = localStorage.getItem(storageKey);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (parsed.assignedCs && parsed.assignedCs.name && parsed.assignedCs.url) {
-                        return parsed.assignedCs;
+                    const restored = resolveLatestCsProfile(parsed.assignedCs);
+                    if (restored) {
+                        return restored;
                     }
                 }
             } catch (e) { }
         }
-        const pool = PRESET_AVATARS.filter((p) => activeAvatars.includes(p.url));
-        const finalPool = pool.length > 0 ? pool : PRESET_AVATARS;
-        return finalPool[Math.floor(Math.random() * finalPool.length)];
+        return activeProfiles[Math.floor(Math.random() * activeProfiles.length)] || PRESET_AVATARS[0];
     });
 
     const csAgentName = assignedCs.name;
@@ -321,7 +337,7 @@ export default function ChatShow({
             console.error('Error removing session key', e);
         }
         const newUuid = generateUuid();
-        const nextCs = PRESET_AVATARS[Math.floor(Math.random() * PRESET_AVATARS.length)];
+        const nextCs = activeProfiles[Math.floor(Math.random() * activeProfiles.length)] || PRESET_AVATARS[0];
         setAssignedCs(nextCs);
         setSessionUuid(newUuid);
         persistSession(newUuid, nextCs);
@@ -360,7 +376,10 @@ export default function ChatShow({
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (parsed.assignedCs && parsed.assignedCs.name && parsed.assignedCs.url) {
-                    setAssignedCs(parsed.assignedCs);
+                    const restored = resolveLatestCsProfile(parsed.assignedCs);
+                    if (restored) {
+                        setAssignedCs(restored);
+                    }
                 }
                 const lastActivity = Number(parsed.lastActivity) || 0;
                 const timeoutMs = sessionTimeoutMinutes * 60 * 1000;
@@ -407,9 +426,7 @@ export default function ChatShow({
 
         // New visitor: create initial UUID
         const newUuid = generateUuid();
-        const pool = PRESET_AVATARS.filter((p) => activeAvatars.includes(p.url));
-        const finalPool = pool.length > 0 ? pool : PRESET_AVATARS;
-        const nextCs = finalPool[Math.floor(Math.random() * finalPool.length)];
+        const nextCs = activeProfiles[Math.floor(Math.random() * activeProfiles.length)] || PRESET_AVATARS[0];
         setAssignedCs(nextCs);
         setSessionUuid(newUuid);
         persistSession(newUuid, nextCs);
@@ -883,15 +900,16 @@ export default function ChatShow({
                             /* Customer Service Agent Avatars (Foto Profil Terpilih dari Galeri - TAMPIL DI BERANDA) */
                             <div className="flex items-center gap-2 shrink-0">
                                 <div className="flex items-center -space-x-2.5 overflow-visible pl-1 py-0.5">
-                                    {activeAvatars.map((url, idx) => (
+                                    {activeProfiles.map((av, idx) => (
                                         <div
-                                            key={idx}
+                                            key={av.id || idx}
+                                            title={av.name}
                                             className="relative size-8 rounded-full ring-2 ring-white/95 shadow-xs overflow-hidden shrink-0 bg-neutral-200 transition-transform hover:scale-110 hover:z-20 cursor-default"
                                             style={{ zIndex: 10 - idx }}
                                         >
                                             <img
-                                                src={url}
-                                                alt={`CS Agent ${idx + 1}`}
+                                                src={av.url}
+                                                alt={av.name || `CS Agent ${idx + 1}`}
                                                 className="size-full object-cover"
                                                 onError={(e) => {
                                                     (e.target as any).src = '/images/avatars/cs-1.png';

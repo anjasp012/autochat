@@ -111,10 +111,34 @@ class ApplicationDuplicator
             }
         }
 
+        /** @var array<string, string> $avatarUrlMap */
+        $avatarUrlMap = [];
+
+        if (! empty($cloned['cs_profiles']) && is_array($cloned['cs_profiles'])) {
+            $cloned['cs_profiles'] = array_values(array_map(function ($profile, int $index) use ($newAppId, &$avatarUrlMap) {
+                if (! is_array($profile)) {
+                    return $profile;
+                }
+
+                $rawUrl = isset($profile['url']) && is_string($profile['url']) ? trim($profile['url']) : '';
+                if ($rawUrl !== '' && ! str_starts_with($rawUrl, '/images/avatars/')) {
+                    $newUrl = $this->cloneImageUri($rawUrl, $newAppId, "cs-profile-{$index}");
+                    $avatarUrlMap[$rawUrl] = $newUrl;
+                    $profile['url'] = $newUrl;
+                }
+
+                return $profile;
+            }, $cloned['cs_profiles'], array_keys($cloned['cs_profiles'])));
+        }
+
         if (! empty($cloned['selected_avatars']) && is_array($cloned['selected_avatars'])) {
-            $cloned['selected_avatars'] = array_values(array_map(function ($avatarUrl, int $index) use ($newAppId) {
+            $cloned['selected_avatars'] = array_values(array_map(function ($avatarUrl, int $index) use ($newAppId, $avatarUrlMap) {
                 if (! is_string($avatarUrl) || trim($avatarUrl) === '') {
                     return $avatarUrl;
+                }
+
+                if (isset($avatarUrlMap[$avatarUrl])) {
+                    return $avatarUrlMap[$avatarUrl];
                 }
 
                 // Keep shared built-in preset avatars as-is; copy custom uploaded avatars
@@ -124,6 +148,15 @@ class ApplicationDuplicator
 
                 return $this->cloneImageUri($avatarUrl, $newAppId, "avatar-{$index}");
             }, $cloned['selected_avatars'], array_keys($cloned['selected_avatars'])));
+        }
+
+        if (! empty($cloned['cs_avatar_url']) && is_string($cloned['cs_avatar_url'])) {
+            $rawCsAvatar = $cloned['cs_avatar_url'];
+            if (isset($avatarUrlMap[$rawCsAvatar])) {
+                $cloned['cs_avatar_url'] = $avatarUrlMap[$rawCsAvatar];
+            } elseif (! str_starts_with($rawCsAvatar, '/images/avatars/')) {
+                $cloned['cs_avatar_url'] = $this->cloneImageUri($rawCsAvatar, $newAppId, 'cs-avatar-url');
+            }
         }
 
         return $cloned;
