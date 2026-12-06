@@ -17,6 +17,7 @@ import {
     MessageSquare,
     Paperclip,
     RotateCcw,
+    Search,
     Send,
     Shield,
     Sparkles,
@@ -864,93 +865,97 @@ export default function ChatShow({
             {/* RIGHT COLUMN: INTERACTIVE LIVE CHAT WIDGET (PERSIS 50% LAYAR KANAN) */}
             {/* ============================================================== */}
             <div className={`flex flex-col w-full ${isEmbed ? 'h-full min-h-0' : 'md:w-1/2 h-full min-h-0'} bg-white border-l border-amber-200/80 shadow-2xl overflow-hidden`}>
-                {/* TOP HEADER BAR */}
-                <div
-                    className="px-5 py-4 shrink-0 shadow-sm border-b border-black/10 transition-colors"
-                    style={{ backgroundColor: headerColor, color: headerTextColor }}
-                >
-                    <div className="flex items-center justify-between">
-                        {/* App Title & Brand (Tanpa background & tanpa border rounded) */}
-                        <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="flex items-center shrink-0">
-                                {customIconUrl ? (
-                                    <img
-                                        src={customIconUrl}
-                                        alt="Logo"
-                                        className="h-7 w-auto max-w-[120px] object-contain"
-                                    />
-                                ) : (
-                                    <Sparkles className="size-5 shrink-0" />
-                                )}
+                {/* ============================================================== */}
+                {/* TOP HEADER BAR (HIDDEN ON BANTUAN VIEW WHICH USES ITS OWN HEADER) */}
+                {/* ============================================================== */}
+                {activeTab !== 'bantuan' && (
+                    <div
+                        className="px-5 py-4 shrink-0 shadow-sm border-b border-black/10 transition-colors"
+                        style={{ backgroundColor: headerColor, color: headerTextColor }}
+                    >
+                        <div className="flex items-center justify-between">
+                            {/* App Title & Brand (Tanpa background & tanpa border rounded) */}
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="flex items-center shrink-0">
+                                    {customIconUrl ? (
+                                        <img
+                                            src={customIconUrl}
+                                            alt="Logo"
+                                            className="h-7 w-auto max-w-[120px] object-contain"
+                                        />
+                                    ) : (
+                                        <Sparkles className="size-5 shrink-0" />
+                                    )}
+                                </div>
+                                <span
+                                    className="font-extrabold text-sm tracking-wide uppercase truncate"
+                                    style={{ color: headerTextColor }}
+                                >
+                                    {headerTitle}
+                                </span>
                             </div>
-                            <span
-                                className="font-extrabold text-sm tracking-wide uppercase truncate"
-                                style={{ color: headerTextColor }}
-                            >
-                                {headerTitle}
-                            </span>
+
+                            {/* KANAN ATAS: DI TAB CHAT UBAH JADI TOMBOL CLOSE, DI TAB BERANDA TETAP 3 PP ORANG */}
+                            {activeTab === 'pesan' ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCloseConfirm(true)}
+                                    className="flex size-8 items-center justify-center rounded-full bg-black/10 hover:bg-black/20 dark:bg-white/15 dark:hover:bg-white/25 transition-all cursor-pointer shrink-0 active:scale-95"
+                                    style={{ color: headerTextColor }}
+                                    title="Tutup Percakapan"
+                                >
+                                    <X className="size-4.5 stroke-2.5" />
+                                </button>
+                            ) : (
+                                /* Customer Service Agent Avatars (Foto Profil Terpilih dari Galeri - TAMPIL DI BERANDA) */
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <div className="flex items-center -space-x-2.5 overflow-visible pl-1 py-0.5">
+                                        {activeProfiles.map((av, idx) => (
+                                            <div
+                                                key={av.id || idx}
+                                                title={av.name}
+                                                className="relative size-8 rounded-full ring-2 ring-white/95 shadow-xs overflow-hidden shrink-0 bg-neutral-200 transition-transform hover:scale-110 hover:z-20 cursor-default"
+                                                style={{ zIndex: 10 - idx }}
+                                            >
+                                                <img
+                                                    src={av.url}
+                                                    alt={av.name || `CS Agent ${idx + 1}`}
+                                                    className="size-full object-cover"
+                                                    onError={(e) => {
+                                                        (e.target as any).src = '/images/avatars/cs-1.png';
+                                                    }}
+                                                />
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {/* CS Online Status Indicator Dot */}
+                                    <span className="relative flex size-2.5 shrink-0" title="CS Online 24/7">
+                                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                                        <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500 ring-1.5 ring-white" />
+                                    </span>
+                                </div>
+                            )}
                         </div>
 
-                        {/* KANAN ATAS: DI TAB CHAT UBAH JADI TOMBOL CLOSE, DI TAB BERANDA TETAP 3 PP ORANG */}
-                        {activeTab === 'pesan' ? (
-                            <button
-                                type="button"
-                                onClick={() => setShowCloseConfirm(true)}
-                                className="flex size-8 items-center justify-center rounded-full bg-black/10 hover:bg-black/20 dark:bg-white/15 dark:hover:bg-white/25 transition-all cursor-pointer shrink-0 active:scale-95"
-                                style={{ color: headerTextColor }}
-                                title="Tutup Percakapan"
-                            >
-                                <X className="size-4.5 stroke-2.5" />
-                            </button>
-                        ) : (
-                            /* Customer Service Agent Avatars (Foto Profil Terpilih dari Galeri - TAMPIL DI BERANDA) */
-                            <div className="flex items-center gap-2 shrink-0">
-                                <div className="flex items-center -space-x-2.5 overflow-visible pl-1 py-0.5">
-                                    {activeProfiles.map((av, idx) => (
-                                        <div
-                                            key={av.id || idx}
-                                            title={av.name}
-                                            className="relative size-8 rounded-full ring-2 ring-white/95 shadow-xs overflow-hidden shrink-0 bg-neutral-200 transition-transform hover:scale-110 hover:z-20 cursor-default"
-                                            style={{ zIndex: 10 - idx }}
-                                        >
-                                            <img
-                                                src={av.url}
-                                                alt={av.name || `CS Agent ${idx + 1}`}
-                                                className="size-full object-cover"
-                                                onError={(e) => {
-                                                    (e.target as any).src = '/images/avatars/cs-1.png';
-                                                }}
-                                            />
-                                        </div>
-                                    ))}
-                                </div>
-                                {/* CS Online Status Indicator Dot */}
-                                <span className="relative flex size-2.5 shrink-0" title="CS Online 24/7">
-                                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                                    <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500 ring-1.5 ring-white" />
-                                </span>
+                        {/* Subtitle in Header (HANYA TAMPIL DI TAB BERANDA / HILANG DI TAB CHAT) */}
+                        {activeTab !== 'pesan' && (
+                            <div className="mt-3">
+                                <p
+                                    className="text-[11px] font-medium line-clamp-1 opacity-80"
+                                    style={{ color: headerTextColor }}
+                                >
+                                    {splashTitle}
+                                </p>
+                                <h2
+                                    className="text-sm font-bold line-clamp-1"
+                                    style={{ color: headerTextColor }}
+                                >
+                                    {splashDescription}
+                                </h2>
                             </div>
                         )}
                     </div>
-
-                    {/* Subtitle in Header (HANYA TAMPIL DI TAB BERANDA / HILANG DI TAB CHAT) */}
-                    {activeTab !== 'pesan' && (
-                        <div className="mt-3">
-                            <p
-                                className="text-[11px] font-medium line-clamp-1 opacity-80"
-                                style={{ color: headerTextColor }}
-                            >
-                                {splashTitle}
-                            </p>
-                            <h2
-                                className="text-sm font-bold line-clamp-1"
-                                style={{ color: headerTextColor }}
-                            >
-                                {splashDescription}
-                            </h2>
-                        </div>
-                    )}
-                </div>
+                )}
 
                 {/* Expired Session Alert with Button */}
                 {isSessionExpired && (
@@ -982,8 +987,19 @@ export default function ChatShow({
                 )}
 
                 {/* ============================================================== */}
-                {/* BODY VIEW SWITCHER: BERANDA / PRE-CHAT FORM / ACTIVE CHAT */}
+                {/* BODY VIEW SWITCHER: BERANDA / PESAN / BANTUAN */}
                 {/* ============================================================== */}
+                {activeTab === 'bantuan' ? (
+                    <HelpCenterView
+                        articles={helpArticles}
+                        appName={application.name}
+                        accentColor={headerColor}
+                        accentTextColor={headerTextColor}
+                        selectedArticleId={selectedHelpArticleId}
+                        onSelectArticleId={setSelectedHelpArticleId}
+                        onStartChat={() => setActiveTab('pesan')}
+                    />
+                ) : (
                 <div className="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-6 space-y-4">
                     {/* TAB 1: BERANDA (HOME VIEW - Persis Screenshot 1) */}
                     {activeTab === 'beranda' && (
@@ -1018,73 +1034,90 @@ export default function ChatShow({
 
                             {/* Tombol Cepat Dinamis Beranda */}
                             {homeButtons.length > 0 && (
-                                <div
-                                    className={`grid gap-2.5 ${homeButtons.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
-                                        }`}
-                                >
-                                    {homeButtons.map((item, idx) => {
-                                        const isHovered = hoveredBtn === idx;
-                                        const hoverStyle = isHovered
-                                            ? {
-                                                borderColor: headerColor,
-                                                backgroundColor: `${headerColor}1f`,
-                                            }
-                                            : {};
+                                <div className="rounded-2xl border border-neutral-200/80 bg-white p-3 shadow-2xs">
+                                    <div
+                                        className={`grid gap-2.5 ${homeButtons.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+                                            }`}
+                                    >
+                                        {homeButtons.map((item, idx) => {
+                                            const isHovered = hoveredBtn === idx;
+                                            const hoverStyle = isHovered
+                                                ? {
+                                                    borderColor: headerColor,
+                                                    backgroundColor: `${headerColor}1f`,
+                                                }
+                                                : {};
 
-                                        if (item.type === 'link') {
+                                            if (item.type === 'link') {
+                                                return (
+                                                    <a
+                                                        key={idx}
+                                                        href={item.value || '#'}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        onMouseEnter={() => setHoveredBtn(idx)}
+                                                        onMouseLeave={() => setHoveredBtn(null)}
+                                                        style={hoverStyle}
+                                                        className="flex items-center justify-between rounded-xl border border-neutral-100 bg-slate-50/80 hover:bg-slate-100/70 p-3 text-left transition-all cursor-pointer group"
+                                                    >
+                                                        <span className="text-xs font-semibold text-neutral-800 truncate">
+                                                            {item.title || `Tombol ${idx + 1}`}
+                                                        </span>
+                                                        <ExternalLink
+                                                            className="size-3.5 text-neutral-400 transition-colors shrink-0"
+                                                            style={isHovered ? { color: headerColor } : {}}
+                                                        />
+                                                    </a>
+                                                );
+                                            }
+
                                             return (
-                                                <a
+                                                <button
                                                     key={idx}
-                                                    href={item.value || '#'}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
+                                                    type="button"
                                                     onMouseEnter={() => setHoveredBtn(idx)}
                                                     onMouseLeave={() => setHoveredBtn(null)}
                                                     style={hoverStyle}
-                                                    className="flex items-center justify-between rounded-xl border border-neutral-200 bg-white p-3.5 text-left shadow-2xs transition-all cursor-pointer group"
+                                                    onClick={() => {
+                                                        if (isSessionExpired) {
+                                                            handleStartNewChat();
+                                                        } else {
+                                                            setActiveTab('pesan');
+                                                            if (hasSubmittedForm) {
+                                                                handleSendMessage(item.value);
+                                                            }
+                                                        }
+                                                    }}
+                                                    className="flex items-center justify-between rounded-xl border border-neutral-100 bg-slate-50/80 hover:bg-slate-100/70 p-3 text-left transition-all cursor-pointer group"
                                                 >
                                                     <span className="text-xs font-semibold text-neutral-800 truncate">
                                                         {item.title || `Tombol ${idx + 1}`}
                                                     </span>
-                                                    <ExternalLink
+                                                    <ArrowUpRight
                                                         className="size-3.5 text-neutral-400 transition-colors shrink-0"
                                                         style={isHovered ? { color: headerColor } : {}}
                                                     />
-                                                </a>
+                                                </button>
                                             );
-                                        }
-
-                                        return (
-                                            <button
-                                                key={idx}
-                                                type="button"
-                                                onMouseEnter={() => setHoveredBtn(idx)}
-                                                onMouseLeave={() => setHoveredBtn(null)}
-                                                style={hoverStyle}
-                                                onClick={() => {
-                                                    if (isSessionExpired) {
-                                                        handleStartNewChat();
-                                                    } else {
-                                                        setActiveTab('pesan');
-                                                        if (hasSubmittedForm) {
-                                                            handleSendMessage(item.value);
-                                                        }
-                                                    }
-                                                }}
-                                                className="flex items-center justify-between rounded-xl border border-neutral-200 bg-white p-3.5 text-left shadow-2xs transition-all cursor-pointer group"
-                                            >
-                                                <span className="text-xs font-semibold text-neutral-800 truncate">
-                                                    {item.title || `Tombol ${idx + 1}`}
-                                                </span>
-                                                <ArrowUpRight
-                                                    className="size-3.5 text-neutral-400 transition-colors shrink-0"
-                                                    style={isHovered ? { color: headerColor } : {}}
-                                                />
-                                            </button>
-                                        );
-                                    })}
+                                        })}
+                                    </div>
                                 </div>
                             )}
+
+                            {/* Tombol Bantuan di Beranda -> Membuka Daftar Artikel Bantuan */}
+                            <div className="rounded-2xl border border-neutral-200/80 bg-white p-2.5 shadow-2xs">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedHelpArticleId(null);
+                                        setActiveTab('bantuan');
+                                    }}
+                                    className="w-full flex items-center gap-2.5 rounded-xl bg-slate-50/90 hover:bg-slate-100 px-3.5 py-2.5 text-left text-xs text-neutral-500 transition-colors cursor-pointer"
+                                >
+                                    <Search className="size-4 text-neutral-500 shrink-0" />
+                                    <span>Cari bantuan</span>
+                                </button>
+                            </div>
                         </div>
                     )}
 
@@ -1425,20 +1458,8 @@ export default function ChatShow({
                             )}
                         </>
                     )}
-
-                    {/* TAB 3: BANTUAN (ARTIKEL BANTUAN PER APLIKASI) */}
-                    {activeTab === 'bantuan' && (
-                        <HelpCenterView
-                            articles={helpArticles}
-                            appName={application.name}
-                            accentColor={headerColor}
-                            accentTextColor={headerTextColor}
-                            selectedArticleId={selectedHelpArticleId}
-                            onSelectArticleId={setSelectedHelpArticleId}
-                            onStartChat={() => setActiveTab('pesan')}
-                        />
-                    )}
                 </div>
+                )}
 
                 {/* ============================================================== */}
                 {/* BOTTOM CHAT INPUT BAR (TANPA TOMBOL +) */}

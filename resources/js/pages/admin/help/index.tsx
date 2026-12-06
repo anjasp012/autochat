@@ -106,7 +106,6 @@ export default function AdminHelpIndex({
 
     const headerColor = application.chat_settings?.header_color || '#FFD200';
     const headerTextColor = application.chat_settings?.header_text_color || '#0a0a0a';
-    const headerTitle = application.chat_settings?.header_title || application.name;
 
     const handleOpenCreate = () => {
         setEditingArticle(null);
@@ -474,18 +473,7 @@ export default function AdminHelpIndex({
                             </CardHeader>
 
                             <CardContent className="p-0">
-                                <div
-                                    className="px-4 py-3 border-b border-black/10 flex items-center gap-2"
-                                    style={{ backgroundColor: headerColor, color: headerTextColor }}
-                                >
-                                    <HelpCircle className="size-4 shrink-0" />
-                                    <div className="min-w-0">
-                                        <p className="text-xs font-bold truncate">{headerTitle}</p>
-                                        <p className="text-[10px] opacity-80 truncate">Tab Bantuan Pengunjung</p>
-                                    </div>
-                                </div>
-
-                                <div className="bg-slate-50/90 p-4 max-h-[540px] overflow-y-auto">
+                                <div className="flex h-[540px] flex-col overflow-hidden border-t border-border/50 bg-white">
                                     <HelpCenterView
                                         articles={publishedArticles}
                                         appName={application.name}
@@ -545,7 +533,7 @@ export default function AdminHelpIndex({
                                     id="help-category"
                                     value={category}
                                     onChange={(e) => setCategory(e.target.value)}
-                                    placeholder="misal: Panduan"
+                                    placeholder="Default: Umum"
                                     className="h-9 rounded-xl text-xs"
                                 />
                                 {errors.category && (
