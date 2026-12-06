@@ -14,24 +14,34 @@ export default function AppLayout({
     children: React.ReactNode;
 }) {
     const pageProps = usePage().props as Record<string, any>;
+    const currentAppId = (pageProps.currentAppId as string | null | undefined) ?? null;
     const propTotalCount = Number(
         pageProps.chatNotifications?.total_notifications ?? pageProps.escalations?.unread_count ?? 0,
     );
     const [faviconBadgeCount, setFaviconBadgeCount] = useState<number>(propTotalCount);
     const prevBadgeCountRef = useRef<number>(propTotalCount);
+    const currentAppIdRef = useRef<string | null>(currentAppId);
     const syncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
+        currentAppIdRef.current = currentAppId;
+        if (syncTimeoutRef.current) {
+            clearTimeout(syncTimeoutRef.current);
+            syncTimeoutRef.current = null;
+        }
         prevBadgeCountRef.current = propTotalCount;
         setFaviconBadgeCount(propTotalCount);
-    }, [propTotalCount]);
+    }, [currentAppId, propTotalCount]);
 
     const syncUnreadNotifications = async (allowSound = false) => {
+        const requestedAppId = currentAppIdRef.current;
         try {
             const res = await fetch('/admin/notifications', {
                 headers: { Accept: 'application/json' },
             });
             if (!res.ok) return;
+            if (requestedAppId !== currentAppIdRef.current) return;
+
             const data = await res.json();
             const counts = data.chat_notifications;
             const nextCount =
@@ -78,14 +88,27 @@ export default function AppLayout({
             }
         };
 
+        const isEventForCurrentApp = (event: any) => {
+            if (!event?.application_app_id || !currentAppIdRef.current) {
+                return true;
+            }
+            return event.application_app_id === currentAppIdRef.current;
+        };
+
         const handleIncomingMessage = (event: any) => {
+            if (!isEventForCurrentApp(event)) {
+                return;
+            }
             if (event?.role === 'user') {
                 playNotificationChime();
             }
             scheduleSync(event?.role === 'user');
         };
 
-        const handleEscalation = () => {
+        const handleEscalation = (event: any) => {
+            if (!isEventForCurrentApp(event)) {
+                return;
+            }
             playNotificationChime();
             scheduleSync(true);
         };

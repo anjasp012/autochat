@@ -22,13 +22,13 @@ import {
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
-    const { chatNotifications, escalations } = usePage().props as Record<string, any>;
+    const { currentAppId, chatNotifications, escalations } = usePage().props as Record<string, any>;
     const initialBadgeCount = chatNotifications?.total_notifications ?? escalations?.unread_count ?? 0;
     const [chatBadgeCount, setChatBadgeCount] = useState<number>(initialBadgeCount);
 
     useEffect(() => {
         setChatBadgeCount(chatNotifications?.total_notifications ?? escalations?.unread_count ?? 0);
-    }, [chatNotifications?.total_notifications, escalations?.unread_count]);
+    }, [currentAppId, chatNotifications?.total_notifications, escalations?.unread_count]);
 
     useEffect(() => {
         const handleNotifUpdate = (event: Event) => {

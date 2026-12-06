@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Application;
 use App\Models\BotEscalation;
 use App\Models\Conversation;
 use App\Support\WibDate;
@@ -12,16 +13,27 @@ use Illuminate\Http\Request;
 class NotificationController extends Controller
 {
     /**
-     * Get recent bot escalation notifications and total chat attention counts.
+     * Get recent bot escalation notifications and total chat attention counts for the active application.
      */
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        $currentApp = Application::resolveForSessionOrFirst($user, $request);
+
+        if (! $currentApp) {
+            return response()->json([
+                'notifications' => [],
+                'unread_count' => 0,
+                'chat_notifications' => [
+                    'unread_escalations' => 0,
+                    'unread_chats' => 0,
+                    'total_notifications' => 0,
+                ],
+            ]);
+        }
+
         $notifications = BotEscalation::query()
-            ->when(
-                $user && ! $user->hasAllApplicationAccess(),
-                fn ($q) => $q->whereIn('application_id', $user->assigned_application_ids ?? [])
-            )
+            ->where('application_id', $currentApp->id)
             ->with(['application:id,app_id,name', 'conversation:id,uuid'])
             ->latest('id')
             ->limit(20)
@@ -40,7 +52,7 @@ class NotificationController extends Controller
                 'created_at_time' => WibDate::formatCompact($item->created_at),
             ]);
 
-        $counts = Conversation::countUnreadAttentionForUser($user);
+        $counts = Conversation::countUnreadAttentionForUser($user, $currentApp->id);
 
         return response()->json([
             'notifications' => $notifications,
@@ -58,7 +70,11 @@ class NotificationController extends Controller
         abort_if(! $user || ! $user->canAccessApplication($escalation->application_id), 403, 'Anda tidak memiliki akses ke notifikasi aplikasi ini.');
 
         $escalation->update(['is_read' => true]);
-        $counts = Conversation::countUnreadAttentionForUser($user);
+
+        $currentApp = Application::resolveForSessionOrFirst($user, $request);
+        $counts = $currentApp
+            ? Conversation::countUnreadAttentionForUser($user, $currentApp->id)
+            : ['unread_escalations' => 0, 'unread_chats' => 0, 'total_notifications' => 0];
 
         return response()->json([
             'success' => true,
@@ -68,19 +84,22 @@ class NotificationController extends Controller
     }
 
     /**
-     * Mark all escalation notifications as read.
+     * Mark all escalation notifications as read for the active application.
      */
     public function markAllAsRead(Request $request): JsonResponse
     {
         $user = $request->user();
-        BotEscalation::where('is_read', false)
-            ->when(
-                $user && ! $user->hasAllApplicationAccess(),
-                fn ($q) => $q->whereIn('application_id', $user->assigned_application_ids ?? [])
-            )
-            ->update(['is_read' => true]);
+        $currentApp = Application::resolveForSessionOrFirst($user, $request);
 
-        $counts = Conversation::countUnreadAttentionForUser($user);
+        if ($currentApp) {
+            BotEscalation::where('is_read', false)
+                ->where('application_id', $currentApp->id)
+                ->update(['is_read' => true]);
+        }
+
+        $counts = $currentApp
+            ? Conversation::countUnreadAttentionForUser($user, $currentApp->id)
+            : ['unread_escalations' => 0, 'unread_chats' => 0, 'total_notifications' => 0];
 
         return response()->json([
             'success' => true,

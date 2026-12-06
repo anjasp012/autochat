@@ -39,6 +39,18 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $resolvedCurrentApp = null;
+        $didResolveCurrentApp = false;
+
+        $resolveCurrentApp = function () use ($request, &$resolvedCurrentApp, &$didResolveCurrentApp): ?Application {
+            if (! $didResolveCurrentApp) {
+                $didResolveCurrentApp = true;
+                $resolvedCurrentApp = Application::resolveForSessionOrFirst($request->user(), $request);
+            }
+
+            return $resolvedCurrentApp;
+        };
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -92,58 +104,60 @@ class HandleInertiaRequests extends Middleware
                         ],
                     ]);
             },
-            'currentAppId' => function () use ($request) {
+            'currentAppId' => fn () => $resolveCurrentApp()?->app_id,
+            'chatNotifications' => function () use ($request, $resolveCurrentApp): array {
+                $user = $request->user();
+                $currentApp = $resolveCurrentApp();
+
+                if (! $user || ! $currentApp) {
+                    return [
+                        'unread_escalations' => 0,
+                        'unread_chats' => 0,
+                        'total_notifications' => 0,
+                    ];
+                }
+
+                return Conversation::countUnreadAttentionForUser($user, $currentApp->id);
+            },
+            'escalations' => function () use ($request, $resolveCurrentApp): ?array {
                 $user = $request->user();
                 if (! $user) {
                     return null;
                 }
 
-                $sessionAppId = $request->session()->get('current_app_id');
-                if ($sessionAppId) {
-                    $app = Application::where('app_id', $sessionAppId)->first();
-                    if ($app && $user->canAccessApplication($app->id)) {
-                        return $sessionAppId;
-                    }
+                $currentApp = $resolveCurrentApp();
+                if (! $currentApp) {
+                    return [
+                        'unread_count' => 0,
+                        'recent' => [],
+                    ];
                 }
 
-                $firstAccessible = Application::query()
-                    ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
-                    ->first();
+                $counts = Conversation::countUnreadAttentionForUser($user, $currentApp->id);
 
-                if ($firstAccessible) {
-                    $request->session()->put('current_app_id', $firstAccessible->app_id);
-
-                    return $firstAccessible->app_id;
-                }
-
-                return null;
+                return [
+                    'unread_count' => $counts['unread_escalations'],
+                    'recent' => BotEscalation::with('application:id,name,app_id')
+                        ->where('application_id', $currentApp->id)
+                        ->latest()
+                        ->take(10)
+                        ->get()
+                        ->map(fn ($e) => [
+                            'id' => $e->id,
+                            'application_name' => $e->application?->name ?? 'Chatbot',
+                            'application_app_id' => $e->application?->app_id ?? '',
+                            'conversation_uuid' => $e->conversation_id ? Conversation::where('id', $e->conversation_id)->value('uuid') : '',
+                            'user_identifier' => $e->user_identifier ?? 'Pengunjung',
+                            'type' => $e->type,
+                            'title' => $e->title,
+                            'message' => $e->message,
+                            'is_read' => (bool) $e->is_read,
+                            'is_resolved' => (bool) $e->is_resolved,
+                            'created_at' => $e->created_at?->diffForHumans() ?? 'Baru saja',
+                            'created_at_time' => WibDate::formatCompact($e->created_at),
+                        ]),
+                ];
             },
-            'chatNotifications' => fn () => Conversation::countUnreadAttentionForUser($request->user()),
-            'escalations' => fn () => $request->user() ? [
-                'unread_count' => Conversation::countUnreadAttentionForUser($request->user())['unread_escalations'],
-                'recent' => BotEscalation::with('application:id,name,app_id')
-                    ->when(
-                        ! $request->user()->hasAllApplicationAccess(),
-                        fn ($q) => $q->whereIn('application_id', $request->user()->assigned_application_ids ?? [])
-                    )
-                    ->latest()
-                    ->take(10)
-                    ->get()
-                    ->map(fn ($e) => [
-                        'id' => $e->id,
-                        'application_name' => $e->application?->name ?? 'Chatbot',
-                        'application_app_id' => $e->application?->app_id ?? '',
-                        'conversation_uuid' => $e->conversation_id ? Conversation::where('id', $e->conversation_id)->value('uuid') : '',
-                        'user_identifier' => $e->user_identifier ?? 'Pengunjung',
-                        'type' => $e->type,
-                        'title' => $e->title,
-                        'message' => $e->message,
-                        'is_read' => (bool) $e->is_read,
-                        'is_resolved' => (bool) $e->is_resolved,
-                        'created_at' => $e->created_at?->diffForHumans() ?? 'Baru saja',
-                        'created_at_time' => WibDate::formatCompact($e->created_at),
-                    ]),
-            ] : null,
         ];
     }
 }

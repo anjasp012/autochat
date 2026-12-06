@@ -314,7 +314,10 @@ export default function ConversationsIndex({
 
     // WebSocket realtime listener via Laravel Reverb Echo (Application Level & Global)
     useEffect(() => {
-        const handleUpdate = () => {
+        const handleUpdate = (event?: any) => {
+            if (event?.application_app_id && selectedApp?.app_id && event.application_app_id !== selectedApp.app_id) {
+                return;
+            }
             router.reload({
                 only: ['conversations', 'counts'],
                 preserveScroll: true,

@@ -75,7 +75,9 @@ class BotEscalationCreated implements ShouldBroadcastNow
             'message' => $this->escalation->message,
             'created_at' => $this->escalation->created_at?->diffForHumans() ?? 'Baru saja',
             'created_at_time' => WibDate::formatCompact($this->escalation->created_at ?? now()),
-            'unread_count' => BotEscalation::where('is_read', false)->count(),
+            'unread_count' => BotEscalation::where('application_id', $this->escalation->application_id)
+                ->where('is_read', false)
+                ->count(),
         ];
     }
 }

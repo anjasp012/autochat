@@ -126,29 +126,39 @@ class Application extends Model
     }
 
     /**
+     * Resolve the active application from session or the first accessible application without aborting.
+     */
+    public static function resolveForSessionOrFirst(?User $user, Request $request): ?self
+    {
+        if (! $user) {
+            return null;
+        }
+
+        $sessionAppId = $request->session()->get('current_app_id');
+        if ($sessionAppId) {
+            $candidate = self::where('app_id', $sessionAppId)->first();
+            if ($candidate && $user->canAccessApplication($candidate->id)) {
+                return $candidate;
+            }
+        }
+
+        $firstAccessible = self::query()
+            ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+            ->first();
+
+        if ($firstAccessible) {
+            $request->session()->put('current_app_id', $firstAccessible->app_id);
+        }
+
+        return $firstAccessible;
+    }
+
+    /**
      * Resolve the currently active application for an authenticated CMS user.
      */
     public static function resolveActiveForUser(User $user, Request $request): self
     {
-        $sessionAppId = $request->session()->get('current_app_id');
-        $application = null;
-
-        if ($sessionAppId) {
-            $candidate = self::where('app_id', $sessionAppId)->first();
-            if ($candidate && $user->canAccessApplication($candidate->id)) {
-                $application = $candidate;
-            }
-        }
-
-        if (! $application) {
-            $application = self::query()
-                ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
-                ->first();
-
-            if ($application) {
-                $request->session()->put('current_app_id', $application->app_id);
-            }
-        }
+        $application = self::resolveForSessionOrFirst($user, $request);
 
         if (! $application) {
             if (! $user->hasAllApplicationAccess()) {

@@ -124,13 +124,21 @@ class DashboardController extends Controller
             ? round(($botHandledCount / $totalConversations) * 100)
             : 100;
 
+        $totalMessagesForApp = $currentApp
+            ? Message::whereHas('conversation', fn ($q) => $q->where('application_id', $currentApp->id))->count()
+            : 0;
+
+        $unreadEscalationsForApp = $currentApp
+            ? BotEscalation::where('application_id', $currentApp->id)->where('is_read', false)->count()
+            : 0;
+
         $stats = [
             'total_conversations' => $totalConversations,
             'waiting_count' => $waitingCount,
             'taken_over_count' => $takenOverCount,
             'bot_handled_count' => $botHandledCount,
-            'total_messages' => Message::count(),
-            'unread_escalations' => BotEscalation::where('is_read', false)->count(),
+            'total_messages' => $totalMessagesForApp,
+            'unread_escalations' => $unreadEscalationsForApp,
             'bot_resolution_rate' => $resolutionRate,
         ];
 
@@ -150,12 +158,12 @@ class DashboardController extends Controller
             'queued_visitors' => $queuedVisitors,
             'chat_satisfaction' => $resolutionRate,
             'chat_satisfaction_diff' => '+5 p.p.',
-            'total_messages' => Message::count(),
+            'total_messages' => $totalMessagesForApp,
             'avg_response_time' => '< 1 mnt',
         ];
 
         $recentEscalations = BotEscalation::query()
-            ->when($currentApp, fn ($q, $app) => $q->where('application_id', $app->id))
+            ->when($currentApp, fn ($q, $app) => $q->where('application_id', $app->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->latest('id')
             ->limit(6)
             ->get()

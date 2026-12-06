@@ -30,6 +30,7 @@ interface EscalationItem {
 
 export function BotEscalationNotifications() {
     const pageProps = usePage().props as Record<string, any>;
+    const currentAppId = (pageProps.currentAppId as string | null | undefined) ?? null;
     const initialEscalations = pageProps.escalations as
         | { unread_count: number; recent: EscalationItem[] }
         | undefined;
@@ -43,13 +44,15 @@ export function BotEscalationNotifications() {
     const [isOpen, setIsOpen] = useState(false);
     const [hasNewAlert, setHasNewAlert] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const currentAppIdRef = useRef<string | null>(currentAppId);
 
     useEffect(() => {
+        currentAppIdRef.current = currentAppId;
         if (initialEscalations) {
             setNotifications(initialEscalations.recent || []);
             setUnreadCount(initialEscalations.unread_count || 0);
         }
-    }, [initialEscalations?.unread_count, initialEscalations?.recent]);
+    }, [currentAppId, initialEscalations?.unread_count, initialEscalations?.recent]);
 
     // Play subtle chime sound when escalation arrives
     const playNotificationSound = () => {
@@ -72,6 +75,10 @@ export function BotEscalationNotifications() {
         const channel = echo.channel('admin.notifications');
 
         const handleNewEscalation = (event: any) => {
+            if (event?.application_app_id && currentAppIdRef.current && event.application_app_id !== currentAppIdRef.current) {
+                return;
+            }
+
             playNotificationSound();
             setHasNewAlert(true);
             setTimeout(() => setHasNewAlert(false), 3000);

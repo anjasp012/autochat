@@ -270,7 +270,7 @@ class Conversation extends Model
      *
      * @return array{unread_escalations: int, unread_chats: int, total_notifications: int}
      */
-    public static function countUnreadAttentionForUser(?User $user): array
+    public static function countUnreadAttentionForUser(?User $user, ?int $activeApplicationId = null): array
     {
         if (! $user) {
             return [
@@ -283,9 +283,21 @@ class Conversation extends Model
         $hasAllAppAccess = $user->hasAllApplicationAccess();
         $assignedIds = $user->assigned_application_ids ?? [];
 
+        if ($activeApplicationId !== null && ! $hasAllAppAccess && ! $user->canAccessApplication($activeApplicationId)) {
+            return [
+                'unread_escalations' => 0,
+                'unread_chats' => 0,
+                'total_notifications' => 0,
+            ];
+        }
+
         $unreadEscalationsQuery = BotEscalation::query()
             ->where('is_read', false)
-            ->when(! $hasAllAppAccess, fn ($q) => $q->whereIn('application_id', $assignedIds));
+            ->when(
+                $activeApplicationId !== null,
+                fn ($q) => $q->where('application_id', $activeApplicationId),
+                fn ($q) => $q->when(! $hasAllAppAccess, fn ($sq) => $sq->whereIn('application_id', $assignedIds))
+            );
 
         $unreadEscalationsCount = (clone $unreadEscalationsQuery)->count();
         $escalationConvIds = (clone $unreadEscalationsQuery)
@@ -295,7 +307,11 @@ class Conversation extends Model
 
         $unreadChatConvIds = static::query()
             ->whereNull('ended_reason')
-            ->when(! $hasAllAppAccess, fn ($q) => $q->whereIn('application_id', $assignedIds))
+            ->when(
+                $activeApplicationId !== null,
+                fn ($q) => $q->where('application_id', $activeApplicationId),
+                fn ($q) => $q->when(! $hasAllAppAccess, fn ($sq) => $sq->whereIn('application_id', $assignedIds))
+            )
             ->whereHas('latestMessage', fn ($q) => $q->where('role', 'user'))
             ->pluck('id')
             ->all();
