@@ -35,11 +35,10 @@ class ChatController extends Controller
     {
         $helpArticles = $application->helpArticles()
             ->where('is_published', true)
-            ->get(['id', 'title', 'category', 'content', 'updated_at'])
+            ->get(['id', 'title', 'content', 'updated_at'])
             ->map(fn ($article): array => [
                 'id' => $article->id,
                 'title' => $article->title,
-                'category' => $article->category,
                 'content' => $article->content,
                 'updated_at' => $article->updated_at?->translatedFormat('d M Y'),
             ])

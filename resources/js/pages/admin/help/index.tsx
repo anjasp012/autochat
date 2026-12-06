@@ -16,9 +16,9 @@ import {
     Trash2,
 } from 'lucide-react';
 import HelpArticleController from '@/actions/App/Http/Controllers/Admin/HelpArticleController';
-import ChatMarkdown from '@/components/chat-markdown';
 import Heading from '@/components/heading';
 import { HelpCenterView } from '@/components/help-center-view';
+import { RichTextEditor } from '@/components/rich-text-editor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,7 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
+import { extractPlainText } from '@/lib/rich-text';
 import type { HelpArticleItem } from '@/types/help-article';
 
 interface ActiveAppInfo {
@@ -66,9 +66,7 @@ export default function AdminHelpIndex({
     // Editor dialog state
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingArticle, setEditingArticle] = useState<HelpArticleItem | null>(null);
-    const [editorTab, setEditorTab] = useState<'editor' | 'preview'>('editor');
     const [title, setTitle] = useState('');
-    const [category, setCategory] = useState('');
     const [content, setContent] = useState('');
     const [isPublished, setIsPublished] = useState(true);
     const [processing, setProcessing] = useState(false);
@@ -98,8 +96,7 @@ export default function AdminHelpIndex({
         return articles.filter((article) => {
             return (
                 article.title.toLowerCase().includes(q) ||
-                (article.category || '').toLowerCase().includes(q) ||
-                article.content.toLowerCase().includes(q)
+                extractPlainText(article.content).toLowerCase().includes(q)
             );
         });
     }, [articles, searchQuery]);
@@ -110,10 +107,8 @@ export default function AdminHelpIndex({
     const handleOpenCreate = () => {
         setEditingArticle(null);
         setTitle('');
-        setCategory('');
         setContent('');
         setIsPublished(true);
-        setEditorTab('editor');
         setErrors({});
         setIsDialogOpen(true);
     };
@@ -121,10 +116,8 @@ export default function AdminHelpIndex({
     const handleOpenEdit = (article: HelpArticleItem) => {
         setEditingArticle(article);
         setTitle(article.title);
-        setCategory(article.category || '');
         setContent(article.content);
         setIsPublished(article.is_published !== false);
-        setEditorTab('editor');
         setErrors({});
         setIsDialogOpen(true);
     };
@@ -133,13 +126,17 @@ export default function AdminHelpIndex({
         e.preventDefault();
         if (!canManageHelp) return;
 
+        if (extractPlainText(content) === '') {
+            setErrors({ content: 'Isi artikel bantuan tidak boleh kosong.' });
+            return;
+        }
+
         setProcessing(true);
         setErrors({});
 
         const payload = {
             application_id: application.id,
             title,
-            category: category.trim() || null,
             content,
             is_published: isPublished,
         };
@@ -282,7 +279,7 @@ export default function AdminHelpIndex({
                                         <Input
                                             value={searchQuery}
                                             onChange={(e) => setSearchQuery(e.target.value)}
-                                            placeholder="Cari artikel bantuan berdasarkan judul, kategori, atau isi..."
+                                            placeholder="Cari artikel bantuan berdasarkan judul atau isi..."
                                             className="pl-8 h-9 text-xs rounded-xl"
                                         />
                                     </div>
@@ -324,6 +321,7 @@ export default function AdminHelpIndex({
                                             const isFirst = actualIndex === 0;
                                             const isLast = actualIndex === articles.length - 1;
                                             const isPreviewFocused = previewArticleId === article.id;
+                                            const plainExcerpt = extractPlainText(article.content);
 
                                             return (
                                                 <div
@@ -347,11 +345,6 @@ export default function AdminHelpIndex({
                                                                 >
                                                                     {article.is_published !== false ? 'Tayang' : 'Draft'}
                                                                 </Badge>
-                                                                {article.category && (
-                                                                    <Badge variant="outline" className="text-[10px] py-0 px-2">
-                                                                        {article.category}
-                                                                    </Badge>
-                                                                )}
                                                             </div>
                                                             <h3 className="text-sm font-bold text-foreground leading-snug">
                                                                 {article.title}
@@ -370,8 +363,8 @@ export default function AdminHelpIndex({
                                                         )}
                                                     </div>
 
-                                                    <p className="text-xs text-muted-foreground line-clamp-2 whitespace-pre-line leading-relaxed">
-                                                        {article.content}
+                                                    <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                                                        {plainExcerpt}
                                                     </p>
 
                                                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/50">
@@ -491,7 +484,7 @@ export default function AdminHelpIndex({
 
             {/* CREATE / EDIT DIALOG */}
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl">
+                <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <HelpCircle className="size-4 text-primary" />
@@ -502,102 +495,39 @@ export default function AdminHelpIndex({
                             </span>
                         </DialogTitle>
                         <DialogDescription className="text-xs">
-                            Artikel yang ditayangkan akan tampil di tab Bantuan halaman chat user khusus untuk aplikasi <strong>{application.name}</strong>.
+                            Artikel yang ditayangkan akan tampil di halaman Bantuan user khusus untuk aplikasi <strong>{application.name}</strong>.
                         </DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div className="sm:col-span-2 space-y-1.5">
-                                <Label htmlFor="help-title" className="text-xs font-semibold">
-                                    Judul Artikel
-                                </Label>
-                                <Input
-                                    id="help-title"
-                                    value={title}
-                                    onChange={(e) => setTitle(e.target.value)}
-                                    placeholder="misal: Panduan Cara Transaksi / Ketentuan Layanan"
-                                    required
-                                    className="h-9 rounded-xl text-xs"
-                                />
-                                {errors.title && (
-                                    <p className="text-[11px] text-destructive">{errors.title}</p>
-                                )}
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="help-category" className="text-xs font-semibold">
-                                    Kategori (Opsional)
-                                </Label>
-                                <Input
-                                    id="help-category"
-                                    value={category}
-                                    onChange={(e) => setCategory(e.target.value)}
-                                    placeholder="Default: Umum"
-                                    className="h-9 rounded-xl text-xs"
-                                />
-                                {errors.category && (
-                                    <p className="text-[11px] text-destructive">{errors.category}</p>
-                                )}
-                            </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="help-title" className="text-xs font-semibold">
+                                Judul Artikel
+                            </Label>
+                            <Input
+                                id="help-title"
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                                placeholder="misal: Bagaimana Cara Deposit Via Bank & Via Qris ?"
+                                required
+                                className="h-9 rounded-xl text-xs"
+                            />
+                            {errors.title && (
+                                <p className="text-[11px] text-destructive">{errors.title}</p>
+                            )}
                         </div>
 
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="help-content" className="text-xs font-semibold">
-                                    Isi Artikel
-                                </Label>
-                                <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
-                                    <button
-                                        type="button"
-                                        onClick={() => setEditorTab('editor')}
-                                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                                            editorTab === 'editor'
-                                                ? 'bg-background text-foreground shadow-2xs'
-                                                : 'text-muted-foreground hover:text-foreground'
-                                        }`}
-                                    >
-                                        Editor
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setEditorTab('preview')}
-                                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                                            editorTab === 'preview'
-                                                ? 'bg-background text-foreground shadow-2xs'
-                                                : 'text-muted-foreground hover:text-foreground'
-                                        }`}
-                                    >
-                                        Preview
-                                    </button>
-                                </div>
-                            </div>
-
-                            {editorTab === 'editor' ? (
-                                <Textarea
-                                    id="help-content"
-                                    rows={10}
-                                    value={content}
-                                    onChange={(e) => setContent(e.target.value)}
-                                    placeholder={'Tulis artikel bantuan lengkap di sini...\n\nContoh format:\n### Langkah-langkah:\n1. Buka menu **Akun Saya**\n2. Lengkapi data yang diminta\n3. Hubungi CS jika butuh bantuan lebih lanjut: https://contoh.com'}
-                                    required
-                                    className="rounded-xl text-xs leading-relaxed"
-                                />
-                            ) : (
-                                <div className="min-h-[210px] max-h-[340px] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-4 text-xs text-neutral-900">
-                                    {content.trim() ? (
-                                        <ChatMarkdown content={content} />
-                                    ) : (
-                                        <p className="text-neutral-400 italic">
-                                            Belum ada isi artikel untuk dipratinjau.
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-
-                            <p className="text-[11px] text-muted-foreground">
-                                Mendukung teks biasa &amp; format Markdown ringan (<code>**tebal**</code>, <code>### Judul</code>, daftar angka/poin, serta tautan URL).
-                            </p>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="help-content-editor" className="text-xs font-semibold">
+                                Isi Artikel
+                            </Label>
+                            <RichTextEditor
+                                id="help-content-editor"
+                                key={editingArticle ? `edit-${editingArticle.id}` : 'create-new'}
+                                value={content}
+                                onChange={setContent}
+                                placeholder="Tulis artikel bantuan lengkap di sini... Gunakan toolbar untuk tebal, miring, judul, daftar bernomor, atau tautan."
+                            />
                             {errors.content && (
                                 <p className="text-[11px] text-destructive">{errors.content}</p>
                             )}

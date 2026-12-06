@@ -23,7 +23,7 @@ class HelpArticleFactory extends Factory
         return [
             'application_id' => Application::factory(),
             'title' => fake()->sentence(4),
-            'category' => fake()->randomElement(['Panduan', 'Akun', 'Transaksi', null]),
+            'category' => null,
             'content' => fake()->paragraphs(2, true),
             'sort_order' => 0,
             'is_published' => true,

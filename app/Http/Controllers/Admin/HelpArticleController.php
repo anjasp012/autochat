@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\HelpArticle;
 use App\Models\User;
+use App\Support\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,7 +32,6 @@ class HelpArticleController extends Controller
                 'id' => $article->id,
                 'application_id' => $article->application_id,
                 'title' => $article->title,
-                'category' => $article->category,
                 'content' => $article->content,
                 'sort_order' => $article->sort_order,
                 'is_published' => (bool) $article->is_published,
@@ -77,12 +78,13 @@ class HelpArticleController extends Controller
 
         $this->ensureCanManageApplicationHelp($user, $application->id);
 
+        $sanitizedContent = $this->sanitizeAndValidateContent($validated['content']);
         $nextOrder = ((int) $application->helpArticles()->max('sort_order')) + 1;
 
         $article = $application->helpArticles()->create([
             'title' => trim($validated['title']),
-            'category' => $this->normalizeCategory($validated['category'] ?? null),
-            'content' => trim($validated['content']),
+            'category' => null,
+            'content' => $sanitizedContent,
             'sort_order' => $nextOrder,
             'is_published' => (bool) ($validated['is_published'] ?? true),
         ]);
@@ -99,11 +101,12 @@ class HelpArticleController extends Controller
         $this->ensureCanManageApplicationHelp($user, $helpArticle->application_id);
 
         $validated = $request->validate($this->articleRules());
+        $sanitizedContent = $this->sanitizeAndValidateContent($validated['content']);
 
         $helpArticle->update([
             'title' => trim($validated['title']),
-            'category' => $this->normalizeCategory($validated['category'] ?? null),
-            'content' => trim($validated['content']),
+            'category' => null,
+            'content' => $sanitizedContent,
             'is_published' => (bool) ($validated['is_published'] ?? $helpArticle->is_published),
         ]);
 
@@ -202,23 +205,24 @@ class HelpArticleController extends Controller
     {
         return [
             'title' => ['required', 'string', 'max:160'],
-            'category' => ['nullable', 'string', 'max:80'],
             'content' => ['required', 'string', 'max:50000'],
             'is_published' => ['nullable', 'boolean'],
         ];
     }
 
     /**
-     * Normalize optional category label to null when blank.
+     * Sanitize rich text HTML and ensure the article still contains readable text.
      */
-    protected function normalizeCategory(?string $category): ?string
+    protected function sanitizeAndValidateContent(string $rawContent): string
     {
-        if ($category === null) {
-            return null;
+        $sanitized = HtmlSanitizer::sanitizeArticle($rawContent);
+
+        if (HtmlSanitizer::toPlainText($sanitized) === '') {
+            throw ValidationException::withMessages([
+                'content' => 'Isi artikel bantuan tidak boleh kosong.',
+            ]);
         }
 
-        $trimmed = trim($category);
-
-        return $trimmed !== '' ? $trimmed : null;
+        return $sanitized;
     }
 }

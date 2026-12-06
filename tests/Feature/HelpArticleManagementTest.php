@@ -42,8 +42,7 @@ test('each application has isolated help articles in CMS and visitor chat', func
     $articleA1 = HelpArticle::factory()->create([
         'application_id' => $appA->id,
         'title' => 'Panduan Belanja Toko A',
-        'category' => 'Panduan',
-        'content' => 'Langkah belanja di Toko A.',
+        'content' => '<p>Langkah belanja di <strong>Toko A</strong>.</p>',
         'sort_order' => 1,
         'is_published' => true,
     ]);
@@ -59,8 +58,7 @@ test('each application has isolated help articles in CMS and visitor chat', func
     $articleB1 = HelpArticle::factory()->create([
         'application_id' => $appB->id,
         'title' => 'Ketentuan Layanan Toko B',
-        'category' => 'Layanan',
-        'content' => 'Aturan layanan khusus Toko B.',
+        'content' => '<p>Aturan layanan khusus Toko B.</p>',
         'sort_order' => 1,
         'is_published' => true,
     ]);
@@ -122,13 +120,12 @@ test('scoped admin can create, update, toggle publish, reorder, and delete help 
         'content' => 'Isi rahasia app lain.',
     ]);
 
-    // Create 2 articles for assigned app
+    // Create 2 articles for assigned app (including rich text HTML)
     $this->actingAs($this->admin)
         ->post('/help', [
             'application_id' => $assignedApp->id,
             'title' => 'Artikel Pertama',
-            'category' => 'Panduan',
-            'content' => 'Isi panduan pertama.',
+            'content' => '<h2>Langkah</h2><ol><li><strong>Login</strong> ke akun</li><li><a href="https://example.com" onclick="alert(1)">Buka bantuan</a></li></ol><script>alert(1)</script><a href="javascript:alert(1)">link berbahaya</a>',
             'is_published' => true,
         ])
         ->assertRedirect();
@@ -137,15 +134,31 @@ test('scoped admin can create, update, toggle publish, reorder, and delete help 
         ->post('/help', [
             'application_id' => $assignedApp->id,
             'title' => 'Artikel Kedua',
-            'category' => 'Akun',
-            'content' => 'Isi panduan kedua.',
+            'content' => '<p>Isi panduan kedua.</p>',
             'is_published' => true,
         ])
         ->assertRedirect();
 
     $first = HelpArticle::where('title', 'Artikel Pertama')->firstOrFail();
     $second = HelpArticle::where('title', 'Artikel Kedua')->firstOrFail();
+    expect($first->category)->toBeNull();
+    expect($first->content)->toContain('<h2>Langkah</h2>');
+    expect($first->content)->toContain('<strong>Login</strong>');
+    expect($first->content)->toContain('href="https://example.com"');
+    expect($first->content)->not->toContain('<script>');
+    expect($first->content)->not->toContain('onclick');
+    expect($first->content)->not->toContain('javascript:');
+    expect($first->content)->toContain('link berbahaya');
     expect($first->sort_order)->toBeLessThan($second->sort_order);
+
+    // Reject empty rich-text HTML payload containing only blank tags
+    $this->actingAs($this->admin)
+        ->post('/help', [
+            'application_id' => $assignedApp->id,
+            'title' => 'Artikel Kosong',
+            'content' => '<p><br></p>',
+        ])
+        ->assertSessionHasErrors('content');
 
     // Move second article up
     $this->actingAs($this->admin)
@@ -158,14 +171,14 @@ test('scoped admin can create, update, toggle publish, reorder, and delete help 
     $this->actingAs($this->admin)
         ->put("/help/{$first->id}", [
             'title' => 'Artikel Pertama Diperbarui',
-            'category' => 'FAQ',
-            'content' => 'Isi panduan yang diperbarui.',
+            'content' => '<p>Isi panduan yang <em>diperbarui</em>.</p>',
             'is_published' => true,
         ])
         ->assertRedirect();
 
     expect($first->fresh()->title)->toBe('Artikel Pertama Diperbarui');
-    expect($first->fresh()->category)->toBe('FAQ');
+    expect($first->fresh()->category)->toBeNull();
+    expect($first->fresh()->content)->toBe('<p>Isi panduan yang <em>diperbarui</em>.</p>');
 
     // Toggle status to draft and confirm hidden on public chat
     $this->actingAs($this->admin)
@@ -265,8 +278,7 @@ test('duplicating an application also clones its help articles', function () {
     HelpArticle::factory()->create([
         'application_id' => $source->id,
         'title' => 'Artikel Sumber 1',
-        'category' => 'Panduan',
-        'content' => 'Konten artikel sumber 1.',
+        'content' => '<p>Konten artikel sumber 1.</p>',
         'sort_order' => 1,
         'is_published' => true,
     ]);

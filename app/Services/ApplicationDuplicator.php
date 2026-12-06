@@ -317,7 +317,7 @@ class ApplicationDuplicator
         foreach ($articles as $article) {
             $duplicated->helpArticles()->create([
                 'title' => $article->title,
-                'category' => $article->category,
+                'category' => null,
                 'content' => $article->content,
                 'sort_order' => $article->sort_order,
                 'is_published' => $article->is_published,
