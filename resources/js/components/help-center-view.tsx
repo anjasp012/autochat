@@ -171,11 +171,11 @@ export function HelpCenterView({
                         </div>
                         <div className="space-y-1">
                             <h3 className="text-sm font-bold text-neutral-900">
-                                Belum ada artikel bantuan
+                                Belum ada bantuan
                             </h3>
                             <p className="text-xs text-neutral-500 leading-relaxed max-w-xs mx-auto">
                                 {emptyDescription ||
-                                    `Belum ada artikel bantuan untuk ${appName}. Silakan langsung hubungi tim kami lewat chat.`}
+                                    `Belum ada bantuan untuk ${appName}. Silakan langsung hubungi tim kami lewat chat.`}
                             </p>
                         </div>
                         {onStartChat && (
@@ -193,7 +193,7 @@ export function HelpCenterView({
                 ) : filteredArticles.length === 0 ? (
                     <div className="py-10 text-center space-y-3">
                         <p className="text-xs text-neutral-500">
-                            Tidak ada artikel bantuan yang cocok dengan "{searchQuery}".
+                            Tidak ada bantuan yang cocok dengan "{searchQuery}".
                         </p>
                         {onStartChat && (
                             <button
@@ -211,10 +211,10 @@ export function HelpCenterView({
                     <div className="space-y-1.5">
                         <div className="flex items-baseline gap-2 px-1 pb-1">
                             <span className="text-xs sm:text-[13px] font-bold text-neutral-900">
-                                Daftar Artikel
+                                Bantuan
                             </span>
                             <span className="text-[11px] font-normal text-neutral-400">
-                                {filteredArticles.length} artikel
+                                {filteredArticles.length} bantuan
                             </span>
                         </div>
 
