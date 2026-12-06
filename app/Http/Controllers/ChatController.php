@@ -33,6 +33,18 @@ class ChatController extends Controller
      */
     public function show(Application $application): Response
     {
+        $helpArticles = $application->helpArticles()
+            ->where('is_published', true)
+            ->get(['id', 'title', 'category', 'content', 'updated_at'])
+            ->map(fn ($article): array => [
+                'id' => $article->id,
+                'title' => $article->title,
+                'category' => $article->category,
+                'content' => $article->content,
+                'updated_at' => $article->updated_at?->translatedFormat('d M Y'),
+            ])
+            ->values();
+
         return Inertia::render('chat/show', [
             'application' => [
                 'id' => $application->id,
@@ -43,6 +55,7 @@ class ChatController extends Controller
                 'chat_settings' => $application->chat_settings,
                 'is_active' => (bool) $application->is_active,
             ],
+            'helpArticles' => $helpArticles,
             'sessionTimeoutMinutes' => (int) config('ai.session_timeout', 10),
         ]);
     }

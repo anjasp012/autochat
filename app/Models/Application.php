@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 /**
@@ -25,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, Conversation> $conversations
+ * @property-read Collection<int, HelpArticle> $helpArticles
  * @property-read Collection<int, KnowledgeSource> $knowledgeSources
  * @property-read Collection<int, KnowledgeChunk> $knowledgeChunks
  */
@@ -109,5 +111,53 @@ class Application extends Model
     public function knowledgeChunks(): HasMany
     {
         return $this->hasMany(KnowledgeChunk::class);
+    }
+
+    /**
+     * Get help articles for this application ordered for display.
+     *
+     * @return HasMany<HelpArticle, $this>
+     */
+    public function helpArticles(): HasMany
+    {
+        return $this->hasMany(HelpArticle::class)
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
+     * Resolve the currently active application for an authenticated CMS user.
+     */
+    public static function resolveActiveForUser(User $user, Request $request): self
+    {
+        $sessionAppId = $request->session()->get('current_app_id');
+        $application = null;
+
+        if ($sessionAppId) {
+            $candidate = self::where('app_id', $sessionAppId)->first();
+            if ($candidate && $user->canAccessApplication($candidate->id)) {
+                $application = $candidate;
+            }
+        }
+
+        if (! $application) {
+            $application = self::query()
+                ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
+                ->first();
+
+            if ($application) {
+                $request->session()->put('current_app_id', $application->app_id);
+            }
+        }
+
+        if (! $application) {
+            if (! $user->hasAllApplicationAccess()) {
+                abort(403, 'Belum ada aplikasi yang ditetapkan untuk akun Anda.');
+            }
+
+            abort(404, 'Belum ada aplikasi yang dibuat.');
+        }
+
+        return $application;
     }
 }

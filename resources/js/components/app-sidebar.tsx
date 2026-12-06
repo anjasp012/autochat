@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import {
+    HelpCircle,
     LayoutGrid,
     MessageSquare,
     Settings2,
@@ -56,6 +57,11 @@ export function AppSidebar() {
             title: 'Pengaturan Bot',
             href: '/setting',
             icon: Settings2,
+        },
+        {
+            title: 'Bantuan',
+            href: '/help',
+            icon: HelpCircle,
         },
     ];
 

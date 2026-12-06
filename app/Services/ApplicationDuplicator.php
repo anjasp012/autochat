@@ -37,6 +37,7 @@ class ApplicationDuplicator
             ]);
 
             $this->cloneKnowledgeBase($source, $duplicated);
+            $this->cloneHelpArticles($source, $duplicated);
 
             return $duplicated;
         });
@@ -303,6 +304,24 @@ class ApplicationDuplicator
                     'metadata' => $chunk->metadata,
                 ]);
             }
+        }
+    }
+
+    /**
+     * Clone all help center articles onto the duplicated application.
+     */
+    protected function cloneHelpArticles(Application $source, Application $duplicated): void
+    {
+        $articles = $source->helpArticles()->get();
+
+        foreach ($articles as $article) {
+            $duplicated->helpArticles()->create([
+                'title' => $article->title,
+                'category' => $article->category,
+                'content' => $article->content,
+                'sort_order' => $article->sort_order,
+                'is_published' => $article->is_published,
+            ]);
         }
     }
 }

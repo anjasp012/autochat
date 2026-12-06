@@ -25,6 +25,7 @@ import {
     X,
 } from 'lucide-react';
 import ChatMarkdown from '@/components/chat-markdown';
+import { HelpCenterView } from '@/components/help-center-view';
 import InChatForm from '@/components/in-chat-form';
 import { InitialAvatar } from '@/components/initial-avatar';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,7 @@ import {
     type ChatTemplate,
     type PresetAvatar,
 } from '@/types/chat-template';
+import type { HelpArticleItem } from '@/types/help-article';
 
 interface ChatMessage {
     id: string;
@@ -63,6 +65,7 @@ interface ApplicationData {
 
 interface Props {
     application: ApplicationData;
+    helpArticles?: HelpArticleItem[];
     sessionTimeoutMinutes?: number;
 }
 
@@ -77,6 +80,7 @@ interface QuickButton {
 
 export default function ChatShow({
     application,
+    helpArticles = [],
     sessionTimeoutMinutes = 10,
 }: Props) {
     const storageKey = `autochat_session_${application.app_id}`;
@@ -209,6 +213,7 @@ export default function ChatShow({
 
     // Navigation tab: 'beranda' (Home) | 'pesan' (Messages) | 'bantuan' (Help)
     const [activeTab, setActiveTab] = useState<'beranda' | 'pesan' | 'bantuan'>('beranda');
+    const [selectedHelpArticleId, setSelectedHelpArticleId] = useState<number | null>(null);
 
     // Pre-chat form data
     const [userId, setUserId] = useState('');
@@ -371,6 +376,7 @@ export default function ChatShow({
 
     // Initialize or restore session
     useEffect(() => {
+        setSelectedHelpArticleId(null);
         try {
             const raw = localStorage.getItem(storageKey);
             if (raw) {
@@ -1420,52 +1426,17 @@ export default function ChatShow({
                         </>
                     )}
 
-                    {/* TAB 3: BANTUAN (HELP / FAQ VIEW) */}
+                    {/* TAB 3: BANTUAN (ARTIKEL BANTUAN PER APLIKASI) */}
                     {activeTab === 'bantuan' && (
-                        <div className="space-y-4">
-                            <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs space-y-3">
-                                <div className="flex items-center gap-2 font-bold text-neutral-900 border-b border-neutral-100 pb-2">
-                                    <HelpCircle className="size-4 text-amber-500" />
-                                    <span>Pusat Bantuan & FAQ</span>
-                                </div>
-                                <p className="text-xs text-neutral-600">
-                                    Temukan jawaban cepat untuk pertanyaan umum seputar akun, deposit, dan promosi:
-                                </p>
-
-                                <div className="space-y-2 pt-1">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setActiveTab('pesan');
-                                            handleSendMessage('Bagaimana cara deposit dengan Virtual Account dan QRIS?');
-                                        }}
-                                        className="w-full text-left p-3 rounded-xl border border-neutral-100 bg-slate-50 hover:bg-amber-50 text-xs font-semibold text-neutral-800 transition-colors"
-                                    >
-                                        💳 Cara Deposit via VA & QRIS
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setActiveTab('pesan');
-                                            handleSendMessage('Berapa minimal withdraw dan berapa lama prosesnya?');
-                                        }}
-                                        className="w-full text-left p-3 rounded-xl border border-neutral-100 bg-slate-50 hover:bg-amber-50 text-xs font-semibold text-neutral-800 transition-colors"
-                                    >
-                                        ⏱️ Waktu & Limit Withdraw
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setActiveTab('pesan');
-                                            handleSendMessage('Bagaimana cara reset password jika lupa sandi?');
-                                        }}
-                                        className="w-full text-left p-3 rounded-xl border border-neutral-100 bg-slate-50 hover:bg-amber-50 text-xs font-semibold text-neutral-800 transition-colors"
-                                    >
-                                        🔑 Lupa Password / Akun Terkunci
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
+                        <HelpCenterView
+                            articles={helpArticles}
+                            appName={application.name}
+                            accentColor={headerColor}
+                            accentTextColor={headerTextColor}
+                            selectedArticleId={selectedHelpArticleId}
+                            onSelectArticleId={setSelectedHelpArticleId}
+                            onStartChat={() => setActiveTab('pesan')}
+                        />
                     )}
                 </div>
 

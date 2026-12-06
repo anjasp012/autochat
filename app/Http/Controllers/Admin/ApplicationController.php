@@ -29,36 +29,10 @@ class ApplicationController extends Controller
      */
     public function settings(Request $request): Response
     {
-        $sessionAppId = $request->session()->get('current_app_id');
-        $application = null;
-
         $user = $request->user();
         abort_if(! $user, 403);
 
-        if ($sessionAppId) {
-            $application = Application::where('app_id', $sessionAppId)->first();
-            if ($application && ! $user->canAccessApplication($application->id)) {
-                $application = null;
-            }
-        }
-
-        if (! $application) {
-            $application = Application::query()
-                ->when(! $user->hasAllApplicationAccess(), fn ($q) => $q->whereIn('id', $user->assigned_application_ids ?? []))
-                ->first();
-            if ($application) {
-                $request->session()->put('current_app_id', $application->app_id);
-            }
-        }
-
-        if (! $application) {
-            if (! $user->hasAllApplicationAccess()) {
-                abort(403, 'Belum ada aplikasi yang ditetapkan untuk akun Anda.');
-            }
-
-            abort(404, 'Belum ada aplikasi yang dibuat.');
-        }
-
+        $application = Application::resolveActiveForUser($user, $request);
         $application->loadCount(['conversations', 'knowledgeSources', 'knowledgeChunks']);
 
         return Inertia::render('admin/settings/index', [

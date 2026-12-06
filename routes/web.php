@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ApplicationController;
 use App\Http\Controllers\Admin\ConversationController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\HelpArticleController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\ChatController;
 use App\Models\Application;
@@ -85,6 +86,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('admin/settings', fn () => redirect('/setting'));
     Route::get('admin/setting', fn () => redirect('/setting'));
 
+    // Help Center Articles per Application (Direct Menu: /help)
+    Route::get('help', [HelpArticleController::class, 'index'])->name('help.index');
+    Route::get('bantuan', fn () => redirect()->route('help.index'));
+    Route::get('admin/help', fn () => redirect()->route('help.index'));
+    Route::post('help', [HelpArticleController::class, 'store'])->name('help.store');
+    Route::put('help/{helpArticle}', [HelpArticleController::class, 'update'])->name('help.update');
+    Route::patch('help/{helpArticle}/toggle-status', [HelpArticleController::class, 'toggleStatus'])->name('help.toggle-status');
+    Route::post('help/{helpArticle}/move', [HelpArticleController::class, 'move'])->name('help.move');
+    Route::delete('help/{helpArticle}', [HelpArticleController::class, 'destroy'])->name('help.destroy');
+
     // Applications Management (Direct routes & backwards compatibility)
     Route::get('applications', fn () => redirect()->route('dashboard'))->name('applications.index');
     Route::get('admin/applications', fn () => redirect()->route('dashboard'));
@@ -129,5 +140,5 @@ Route::get('storage/{path}', function (string $path) {
 
 // Direct slug route (e.g. domain/slug opens chatbot directly)
 Route::get('{application:app_id}', [ChatController::class, 'show'])
-    ->where('application', '^(?!dashboard|admin|adminbot|login|logout|register|forgot-password|reset-password|settings|setting|knowledge-base|conversations|applications|chat|storage|up|_boost|_inertia).*$')
+    ->where('application', '^(?!dashboard|admin|adminbot|login|logout|register|forgot-password|reset-password|settings|setting|help|bantuan|knowledge-base|conversations|applications|chat|storage|up|_boost|_inertia).*$')
     ->name('chat.direct');
