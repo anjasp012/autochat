@@ -47,6 +47,7 @@ class HelpArticleController extends Controller
                 'name' => $application->name,
                 'is_active' => (bool) $application->is_active,
                 'chat_settings' => [
+                    'bg_color' => data_get($application->chat_settings, 'bg_color', '#FFF9E6'),
                     'header_color' => data_get($application->chat_settings, 'header_color', '#FFD200'),
                     'header_text_color' => data_get($application->chat_settings, 'header_text_color', '#0a0a0a'),
                     'header_title' => data_get($application->chat_settings, 'header_title', $application->name),

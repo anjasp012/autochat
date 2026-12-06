@@ -49,6 +49,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import ChatMarkdown from '@/components/chat-markdown';
+import { getChatScrollbarStyle } from '@/lib/scrollbar-theme';
 import type { ApplicationDetail } from '@/types/application';
 import {
     DEFAULT_CANNED_RESPONSES,
@@ -2227,7 +2228,14 @@ export default function AdminSettings({ application }: Props) {
                                         </div>
 
                                         {/* BODY BERANDA DENGAN BANNER & TOMBOL DINAMIS */}
-                                        <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5 bg-slate-50/70">
+                                        <div
+                                            className="flex-1 overflow-y-auto p-2.5 space-y-2.5 bg-slate-50/70 chat-mini-scrollbar"
+                                            style={getChatScrollbarStyle(
+                                                data.chat_settings.header_color,
+                                                data.chat_settings.bg_color,
+                                                data.chat_settings.header_text_color || '#0a0a0a'
+                                            )}
+                                        >
                                             {/* BANNER PROMOSI (FOTO PENUH ATAU KARTU TEKS) */}
                                             {isImageBannerActive ? (
                                                 <div className="relative overflow-hidden rounded-xl shadow-2xs w-full">

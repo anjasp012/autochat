@@ -33,6 +33,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { echo } from '@/echo';
 import { formatCurrentWibDateTime, formatWibDateTime } from '@/lib/datetime';
+import { getChatScrollbarStyle } from '@/lib/scrollbar-theme';
 import {
     DEFAULT_CHAT_TEMPLATES,
     PRESET_AVATARS,
@@ -864,7 +865,10 @@ export default function ChatShow({
             {/* ============================================================== */}
             {/* RIGHT COLUMN: INTERACTIVE LIVE CHAT WIDGET (PERSIS 50% LAYAR KANAN) */}
             {/* ============================================================== */}
-            <div className={`flex flex-col w-full ${isEmbed ? 'h-full min-h-0' : 'md:w-1/2 h-full min-h-0'} bg-white border-l border-amber-200/80 shadow-2xl overflow-hidden`}>
+            <div
+                className={`flex flex-col w-full ${isEmbed ? 'h-full min-h-0' : 'md:w-1/2 h-full min-h-0'} bg-white border-l border-amber-200/80 shadow-2xl overflow-hidden`}
+                style={getChatScrollbarStyle(headerColor, bgColor, headerTextColor)}
+            >
                 {/* ============================================================== */}
                 {/* TOP HEADER BAR (HIDDEN ON BANTUAN VIEW WHICH USES ITS OWN HEADER) */}
                 {/* ============================================================== */}
@@ -993,6 +997,7 @@ export default function ChatShow({
                     <HelpCenterView
                         articles={helpArticles}
                         appName={application.name}
+                        bgColor={bgColor}
                         accentColor={headerColor}
                         accentTextColor={headerTextColor}
                         selectedArticleId={selectedHelpArticleId}
@@ -1000,7 +1005,7 @@ export default function ChatShow({
                         onStartChat={() => setActiveTab('pesan')}
                     />
                 ) : (
-                <div className="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-6 space-y-4">
+                <div className="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-6 space-y-4 chat-mini-scrollbar">
                     {/* TAB 1: BERANDA (HOME VIEW - Persis Screenshot 1) */}
                     {activeTab === 'beranda' && (
                         <div className="space-y-4">

@@ -43,6 +43,7 @@ interface ActiveAppInfo {
     name: string;
     is_active: boolean;
     chat_settings?: {
+        bg_color?: string;
         header_color?: string;
         header_text_color?: string;
         header_title?: string;
@@ -101,6 +102,7 @@ export default function AdminHelpIndex({
         });
     }, [articles, searchQuery]);
 
+    const bgColor = application.chat_settings?.bg_color || '#FFF9E6';
     const headerColor = application.chat_settings?.header_color || '#FFD200';
     const headerTextColor = application.chat_settings?.header_text_color || '#0a0a0a';
 
@@ -470,6 +472,7 @@ export default function AdminHelpIndex({
                                     <HelpCenterView
                                         articles={publishedArticles}
                                         appName={application.name}
+                                        bgColor={bgColor}
                                         accentColor={headerColor}
                                         accentTextColor={headerTextColor}
                                         selectedArticleId={previewArticleId}
