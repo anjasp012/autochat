@@ -262,11 +262,8 @@ export default function AdminHelpIndex({
                                     <div>
                                         <CardTitle className="text-sm font-bold flex items-center gap-2">
                                             <BookOpen className="size-4 text-primary" />
-                                            <span>Daftar Artikel ({articles.length})</span>
+                                            <span>Bantuan ({articles.length})</span>
                                         </CardTitle>
-                                        <CardDescription className="text-xs mt-0.5">
-                                            Setiap aplikasi memiliki daftar artikel bantuan terpisah. Hanya artikel berstatus Tayang yang muncul ke user.
-                                        </CardDescription>
                                     </div>
                                     <Badge variant="secondary" className="text-[11px] self-start sm:self-center">
                                         {publishedArticles.length} Tayang
@@ -328,22 +325,20 @@ export default function AdminHelpIndex({
                                             return (
                                                 <div
                                                     key={article.id}
-                                                    className={`rounded-2xl border p-4 transition-all space-y-2.5 ${
-                                                        isPreviewFocused
-                                                            ? 'border-primary/60 bg-primary/5'
-                                                            : 'border-border bg-card hover:border-border/80'
-                                                    }`}
+                                                    className={`rounded-2xl border p-4 transition-all space-y-2.5 ${isPreviewFocused
+                                                        ? 'border-primary/60 bg-primary/5'
+                                                        : 'border-border bg-card hover:border-border/80'
+                                                        }`}
                                                 >
                                                     <div className="flex items-start justify-between gap-3">
                                                         <div className="min-w-0 flex-1 space-y-1">
                                                             <div className="flex flex-wrap items-center gap-1.5">
                                                                 <Badge
                                                                     variant={article.is_published !== false ? 'default' : 'secondary'}
-                                                                    className={`text-[10px] py-0 px-2 ${
-                                                                        article.is_published !== false
-                                                                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                                                            : ''
-                                                                    }`}
+                                                                    className={`text-[10px] py-0 px-2 ${article.is_published !== false
+                                                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                                                        : ''
+                                                                        }`}
                                                                 >
                                                                     {article.is_published !== false ? 'Tayang' : 'Draft'}
                                                                 </Badge>
@@ -456,7 +451,7 @@ export default function AdminHelpIndex({
 
                     {/* RIGHT: LIVE USER HELP PREVIEW */}
                     <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-3">
-                        <Card className="border-border shadow-xs overflow-hidden">
+                        <Card className="border-border shadow-xs gap-y-0 overflow-hidden">
                             <CardHeader className="pb-3 border-b border-border/50 bg-muted/15">
                                 <CardTitle className="text-sm font-bold flex items-center gap-2">
                                     <Sparkles className="size-4 text-amber-500" />

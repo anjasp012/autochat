@@ -370,7 +370,7 @@ export default function ChatShow({
                 },
                 body: JSON.stringify({ uuid: sessionUuid }),
                 keepalive: true,
-            }).catch(() => {});
+            }).catch(() => { });
         }
         handleStartNewChat();
         setActiveTab('beranda');
@@ -741,15 +741,15 @@ export default function ChatShow({
                     prev.map((m) =>
                         m.id === tempUserMsgId
                             ? {
-                                  ...m,
-                                  id: String(data.user_message.id),
-                                  media_url: data.user_message.media_url || m.media_url,
-                                  media_type: data.user_message.media_type || m.media_type,
-                                  created_at: data.user_message.created_at
-                                      ? formatWibDateTime(data.user_message.created_at)
-                                      : m.created_at,
-                                  status: 'sent',
-                              }
+                                ...m,
+                                id: String(data.user_message.id),
+                                media_url: data.user_message.media_url || m.media_url,
+                                media_type: data.user_message.media_type || m.media_type,
+                                created_at: data.user_message.created_at
+                                    ? formatWibDateTime(data.user_message.created_at)
+                                    : m.created_at,
+                                status: 'sent',
+                            }
                             : m
                     )
                 );
@@ -791,10 +791,10 @@ export default function ChatShow({
                 prev.map((m) =>
                     m.id === tempUserMsgId
                         ? {
-                              ...m,
-                              status: 'failed',
-                              error: errText,
-                          }
+                            ...m,
+                            status: 'failed',
+                            error: errText,
+                        }
                         : m
                 )
             );
@@ -1005,465 +1005,464 @@ export default function ChatShow({
                         onStartChat={() => setActiveTab('pesan')}
                     />
                 ) : (
-                <div className="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-6 space-y-4 chat-mini-scrollbar">
-                    {/* TAB 1: BERANDA (HOME VIEW - Persis Screenshot 1) */}
-                    {activeTab === 'beranda' && (
-                        <div className="space-y-4">
-                            {/* Banner Beranda: Foto Penuh atau Kartu Teks Promosi */}
-                            {isPhotoBanner ? (
-                                <div className="relative overflow-hidden rounded-2xl shadow-sm w-full">
-                                    <img
-                                        src={bannerImageUrl}
-                                        alt={bannerTitle || 'Banner'}
-                                        className="w-full h-auto rounded-2xl block"
-                                    />
-                                </div>
-                            ) : (
-                                <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-neutral-950 via-neutral-900 to-amber-950 p-6 text-white shadow-md border border-amber-500/40 text-center">
-                                    <div className="absolute -right-8 -top-8 size-28 rounded-full bg-amber-500/10 blur-xl pointer-events-none" />
-                                    <div className="absolute -left-8 -bottom-8 size-28 rounded-full bg-yellow-500/10 blur-xl pointer-events-none" />
-
-                                    <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-3 py-1 text-[10px] font-bold text-amber-300 border border-amber-500/30 mb-2">
-                                        <Sparkles className="size-3" /> {bannerBadge}
+                    <div className="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-6 space-y-4 chat-mini-scrollbar">
+                        {/* TAB 1: BERANDA (HOME VIEW - Persis Screenshot 1) */}
+                        {activeTab === 'beranda' && (
+                            <div className="space-y-4">
+                                {/* Banner Beranda: Foto Penuh atau Kartu Teks Promosi */}
+                                {isPhotoBanner ? (
+                                    <div className="relative overflow-hidden rounded-2xl shadow-sm w-full">
+                                        <img
+                                            src={bannerImageUrl}
+                                            alt={bannerTitle || 'Banner'}
+                                            className="w-full h-auto rounded-2xl block"
+                                        />
                                     </div>
+                                ) : (
+                                    <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-neutral-950 via-neutral-900 to-amber-950 p-6 text-white shadow-md border border-amber-500/40 text-center">
+                                        <div className="absolute -right-8 -top-8 size-28 rounded-full bg-amber-500/10 blur-xl pointer-events-none" />
+                                        <div className="absolute -left-8 -bottom-8 size-28 rounded-full bg-yellow-500/10 blur-xl pointer-events-none" />
 
-                                    <h3 className="text-2xl font-black tracking-wider text-transparent bg-clip-text bg-linear-to-r from-amber-200 via-yellow-400 to-amber-200 drop-shadow-sm uppercase">
-                                        {bannerTitle}
-                                    </h3>
+                                        <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-3 py-1 text-[10px] font-bold text-amber-300 border border-amber-500/30 mb-2">
+                                            <Sparkles className="size-3" /> {bannerBadge}
+                                        </div>
 
-                                    <p className="text-xs text-neutral-300 mt-2 line-clamp-3 leading-relaxed">
-                                        {bannerDesc}
-                                    </p>
-                                </div>
-                            )}
+                                        <h3 className="text-2xl font-black tracking-wider text-transparent bg-clip-text bg-linear-to-r from-amber-200 via-yellow-400 to-amber-200 drop-shadow-sm uppercase">
+                                            {bannerTitle}
+                                        </h3>
 
-                            {/* Tombol Cepat Dinamis Beranda */}
-                            {homeButtons.length > 0 && (
-                                <div className="rounded-2xl border border-neutral-200/80 bg-white p-3 shadow-2xs">
-                                    <div
-                                        className={`grid gap-2.5 ${homeButtons.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
-                                            }`}
-                                    >
-                                        {homeButtons.map((item, idx) => {
-                                            const isHovered = hoveredBtn === idx;
-                                            const hoverStyle = isHovered
-                                                ? {
-                                                    borderColor: headerColor,
-                                                    backgroundColor: `${headerColor}1f`,
+                                        <p className="text-xs text-neutral-300 mt-2 line-clamp-3 leading-relaxed">
+                                            {bannerDesc}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Tombol Cepat Dinamis Beranda */}
+                                {homeButtons.length > 0 && (
+                                    <div className="rounded-2xl border border-neutral-200/80 bg-white p-3 shadow-2xs">
+                                        <div
+                                            className={`grid gap-2.5 ${homeButtons.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+                                                }`}
+                                        >
+                                            {homeButtons.map((item, idx) => {
+                                                const isHovered = hoveredBtn === idx;
+                                                const hoverStyle = isHovered
+                                                    ? {
+                                                        borderColor: headerColor,
+                                                        backgroundColor: `${headerColor}1f`,
+                                                    }
+                                                    : {};
+
+                                                if (item.type === 'link') {
+                                                    return (
+                                                        <a
+                                                            key={idx}
+                                                            href={item.value || '#'}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            onMouseEnter={() => setHoveredBtn(idx)}
+                                                            onMouseLeave={() => setHoveredBtn(null)}
+                                                            style={hoverStyle}
+                                                            className="flex items-center justify-between rounded-xl border border-neutral-100 bg-slate-50/80 hover:bg-slate-100/70 p-3 text-left transition-all cursor-pointer group"
+                                                        >
+                                                            <span className="text-xs font-semibold text-neutral-800 truncate">
+                                                                {item.title || `Tombol ${idx + 1}`}
+                                                            </span>
+                                                            <ExternalLink
+                                                                className="size-3.5 text-neutral-400 transition-colors shrink-0"
+                                                                style={isHovered ? { color: headerColor } : {}}
+                                                            />
+                                                        </a>
+                                                    );
                                                 }
-                                                : {};
 
-                                            if (item.type === 'link') {
                                                 return (
-                                                    <a
+                                                    <button
                                                         key={idx}
-                                                        href={item.value || '#'}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
+                                                        type="button"
                                                         onMouseEnter={() => setHoveredBtn(idx)}
                                                         onMouseLeave={() => setHoveredBtn(null)}
                                                         style={hoverStyle}
+                                                        onClick={() => {
+                                                            if (isSessionExpired) {
+                                                                handleStartNewChat();
+                                                            } else {
+                                                                setActiveTab('pesan');
+                                                                if (hasSubmittedForm) {
+                                                                    handleSendMessage(item.value);
+                                                                }
+                                                            }
+                                                        }}
                                                         className="flex items-center justify-between rounded-xl border border-neutral-100 bg-slate-50/80 hover:bg-slate-100/70 p-3 text-left transition-all cursor-pointer group"
                                                     >
                                                         <span className="text-xs font-semibold text-neutral-800 truncate">
                                                             {item.title || `Tombol ${idx + 1}`}
                                                         </span>
-                                                        <ExternalLink
+                                                        <ArrowUpRight
                                                             className="size-3.5 text-neutral-400 transition-colors shrink-0"
                                                             style={isHovered ? { color: headerColor } : {}}
                                                         />
-                                                    </a>
+                                                    </button>
                                                 );
-                                            }
-
-                                            return (
-                                                <button
-                                                    key={idx}
-                                                    type="button"
-                                                    onMouseEnter={() => setHoveredBtn(idx)}
-                                                    onMouseLeave={() => setHoveredBtn(null)}
-                                                    style={hoverStyle}
-                                                    onClick={() => {
-                                                        if (isSessionExpired) {
-                                                            handleStartNewChat();
-                                                        } else {
-                                                            setActiveTab('pesan');
-                                                            if (hasSubmittedForm) {
-                                                                handleSendMessage(item.value);
-                                                            }
-                                                        }
-                                                    }}
-                                                    className="flex items-center justify-between rounded-xl border border-neutral-100 bg-slate-50/80 hover:bg-slate-100/70 p-3 text-left transition-all cursor-pointer group"
-                                                >
-                                                    <span className="text-xs font-semibold text-neutral-800 truncate">
-                                                        {item.title || `Tombol ${idx + 1}`}
-                                                    </span>
-                                                    <ArrowUpRight
-                                                        className="size-3.5 text-neutral-400 transition-colors shrink-0"
-                                                        style={isHovered ? { color: headerColor } : {}}
-                                                    />
-                                                </button>
-                                            );
-                                        })}
+                                            })}
+                                        </div>
                                     </div>
-                                </div>
-                            )}
+                                )}
 
-                            {/* Tombol Bantuan di Beranda -> Membuka Daftar Artikel Bantuan */}
-                            <div className="rounded-2xl border border-neutral-200/80 bg-white p-2.5 shadow-2xs">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setSelectedHelpArticleId(null);
-                                        setActiveTab('bantuan');
-                                    }}
-                                    className="w-full flex items-center gap-2.5 rounded-xl bg-slate-50/90 hover:bg-slate-100 px-3.5 py-2.5 text-left text-xs text-neutral-500 transition-colors cursor-pointer"
-                                >
-                                    <Search className="size-4 text-neutral-500 shrink-0" />
-                                    <span>Cari bantuan</span>
-                                </button>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* TAB 2: PESAN (MESSAGES) */}
-                    {activeTab === 'pesan' && (
-                        <>
-                            {/* IF HAS NOT SUBMITTED PRE-CHAT FORM: SHOW FORM VIEW */}
-                            {!hasSubmittedForm && messages.length === 0 ? (
-                                <div className="space-y-4">
-                                    {/* Welcome & Promotional Card (Tanpa Header Judul Ganda) */}
-                                    <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs text-xs leading-relaxed text-neutral-800">
-                                        <ChatMarkdown content={defaultWelcomeMessage} />
-                                    </div>
-
-                                    {/* Pre-Chat Formulir Card */}
-                                    <form
-                                        onSubmit={handleStartChatFromForm}
-                                        className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs space-y-3.5"
+                                {/* Tombol Bantuan di Beranda -> Membuka Daftar Artikel Bantuan */}
+                                <div className="rounded-2xl border border-neutral-200/80 bg-white p-2.5 shadow-2xs">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSelectedHelpArticleId(null);
+                                            setActiveTab('bantuan');
+                                        }}
+                                        className="w-full flex items-center gap-2.5 rounded-xl bg-slate-50/90 hover:bg-slate-100 px-3.5 py-2.5 text-left text-xs text-neutral-500 transition-colors cursor-pointer"
                                     >
-                                        <p className="text-xs font-semibold text-neutral-700">
-                                            Harap di isi dengan username yang benar !!!
-                                        </p>
-
-                                        <div className="space-y-1.5">
-                                            <label className="text-[11px] font-bold text-neutral-700">
-                                                USER ID : <span className="text-destructive">*</span>
-                                            </label>
-                                            <Input
-                                                value={userId}
-                                                onChange={(e) => setUserId(e.target.value)}
-                                                placeholder="Masukkan User ID / Username..."
-                                                required
-                                                className="h-10 text-xs rounded-xl bg-slate-50 border-neutral-200 text-neutral-900 font-medium placeholder:text-neutral-400 focus:bg-white"
-                                            />
-                                        </div>
-
-                                        <div className="space-y-1.5">
-                                            <label className="text-[11px] font-bold text-neutral-700">
-                                                Pilih Pertanyaan yang bisa kami bantu bosku ?{' '}
-                                                <span className="text-destructive">*</span>
-                                            </label>
-                                            <select
-                                                value={questionTopic}
-                                                onChange={(e) => setQuestionTopic(e.target.value)}
-                                                required
-                                                className="w-full h-10 px-3 text-xs rounded-xl bg-slate-50 border border-neutral-200 text-neutral-900 font-medium focus:outline-none focus:ring-1 focus:ring-amber-400 focus:bg-white cursor-pointer"
-                                            >
-                                                <option value="">Pilih...</option>
-                                                {chatTemplates
-                                                    .filter((t) => t.show_in_select !== false)
-                                                    .map((t) => (
-                                                        <option key={t.id || t.topic} value={t.topic}>
-                                                            {t.topic}
-                                                        </option>
-                                                    ))}
-                                            </select>
-                                        </div>
-
-                                        <button
-                                            type="submit"
-                                            className="w-full mt-2 flex items-center justify-center rounded-xl font-bold py-2.5 text-xs shadow-xs transition-transform active:scale-[0.99] cursor-pointer"
-                                            style={{ backgroundColor: headerColor, color: headerTextColor }}
-                                        >
-                                            Mulai chat
-                                        </button>
-                                    </form>
+                                        <Search className="size-4 text-neutral-500 shrink-0" />
+                                        <span>Cari bantuan</span>
+                                    </button>
                                 </div>
-                            ) : (
-                                /* IF ACTIVE CHAT: SHOW CHAT STREAM */
-                                <div className="space-y-4">
-                                    {/* Welcome Announcement Card (Tanpa Header Judul Ganda) */}
-                                    <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs text-xs leading-relaxed text-neutral-800">
-                                        <ChatMarkdown content={defaultWelcomeMessage} />
-                                    </div>
+                            </div>
+                        )}
 
-                                    {/* Formulir Card Ringkasan */}
-                                    {userId && (
-                                        <div className="rounded-2xl border border-amber-300 bg-white shadow-2xs overflow-hidden">
-                                            <div
-                                                className="px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-bold"
+                        {/* TAB 2: PESAN (MESSAGES) */}
+                        {activeTab === 'pesan' && (
+                            <>
+                                {/* IF HAS NOT SUBMITTED PRE-CHAT FORM: SHOW FORM VIEW */}
+                                {!hasSubmittedForm && messages.length === 0 ? (
+                                    <div className="space-y-4">
+                                        {/* Welcome & Promotional Card (Tanpa Header Judul Ganda) */}
+                                        <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs text-xs leading-relaxed text-neutral-800">
+                                            <ChatMarkdown content={defaultWelcomeMessage} />
+                                        </div>
+
+                                        {/* Pre-Chat Formulir Card */}
+                                        <form
+                                            onSubmit={handleStartChatFromForm}
+                                            className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs space-y-3.5"
+                                        >
+                                            <p className="text-xs font-semibold text-neutral-700">
+                                                Harap di isi dengan username yang benar !!!
+                                            </p>
+
+                                            <div className="space-y-1.5">
+                                                <label className="text-[11px] font-bold text-neutral-700">
+                                                    USER ID : <span className="text-destructive">*</span>
+                                                </label>
+                                                <Input
+                                                    value={userId}
+                                                    onChange={(e) => setUserId(e.target.value)}
+                                                    placeholder="Masukkan User ID / Username..."
+                                                    required
+                                                    className="h-10 text-xs rounded-xl bg-slate-50 border-neutral-200 text-neutral-900 font-medium placeholder:text-neutral-400 focus:bg-white"
+                                                />
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <label className="text-[11px] font-bold text-neutral-700">
+                                                    Pilih Pertanyaan yang bisa kami bantu bosku ?{' '}
+                                                    <span className="text-destructive">*</span>
+                                                </label>
+                                                <select
+                                                    value={questionTopic}
+                                                    onChange={(e) => setQuestionTopic(e.target.value)}
+                                                    required
+                                                    className="w-full h-10 px-3 text-xs rounded-xl bg-slate-50 border border-neutral-200 text-neutral-900 font-medium focus:outline-none focus:ring-1 focus:ring-amber-400 focus:bg-white cursor-pointer"
+                                                >
+                                                    <option value="">Pilih...</option>
+                                                    {chatTemplates
+                                                        .filter((t) => t.show_in_select !== false)
+                                                        .map((t) => (
+                                                            <option key={t.id || t.topic} value={t.topic}>
+                                                                {t.topic}
+                                                            </option>
+                                                        ))}
+                                                </select>
+                                            </div>
+
+                                            <button
+                                                type="submit"
+                                                className="w-full mt-2 flex items-center justify-center rounded-xl font-bold py-2.5 text-xs shadow-xs transition-transform active:scale-[0.99] cursor-pointer"
                                                 style={{ backgroundColor: headerColor, color: headerTextColor }}
                                             >
-                                                <FileText className="size-3.5" />
-                                                <span>Formulir</span>
-                                            </div>
-                                            <div className="p-3 text-[11px] space-y-1 text-neutral-700 bg-amber-50/20">
-                                                <p>
-                                                    <span className="font-semibold text-neutral-900">USER ID : </span>
-                                                    {userId}
-                                                </p>
-                                                <p>
-                                                    <span className="font-semibold text-neutral-900">
-                                                        Pilih Pertanyaan yang bisa kami bantu bosku ? :{' '}
-                                                    </span>
-                                                    {questionTopic || 'Lainnya'}
-                                                </p>
-                                            </div>
+                                                Mulai chat
+                                            </button>
+                                        </form>
+                                    </div>
+                                ) : (
+                                    /* IF ACTIVE CHAT: SHOW CHAT STREAM */
+                                    <div className="space-y-4">
+                                        {/* Welcome Announcement Card (Tanpa Header Judul Ganda) */}
+                                        <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs text-xs leading-relaxed text-neutral-800">
+                                            <ChatMarkdown content={defaultWelcomeMessage} />
                                         </div>
-                                    )}
 
-                                    {/* Render Messages */}
-                                    {messages
-                                        .filter(
-                                            (msg) =>
-                                                !(
-                                                    msg.role === 'user' &&
-                                                    (msg.content.startsWith('Halo CS, User ID saya:') ||
-                                                        msg.content.startsWith('Formulir Bantuan:'))
-                                                )
-                                        )
-                                        .map((msg, idx, visibleMessages) => {
-                                            if (msg.role === 'system') {
-                                                const isTakeover = msg.content.includes('diambil alih');
-                                                return (
-                                                    <div key={msg.id} className="flex justify-center my-3">
-                                                        <span
-                                                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-semibold border shadow-2xs text-center max-w-sm ${
-                                                                isTakeover
+                                        {/* Formulir Card Ringkasan */}
+                                        {userId && (
+                                            <div className="rounded-2xl border border-amber-300 bg-white shadow-2xs overflow-hidden">
+                                                <div
+                                                    className="px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-bold"
+                                                    style={{ backgroundColor: headerColor, color: headerTextColor }}
+                                                >
+                                                    <FileText className="size-3.5" />
+                                                    <span>Formulir</span>
+                                                </div>
+                                                <div className="p-3 text-[11px] space-y-1 text-neutral-700 bg-amber-50/20">
+                                                    <p>
+                                                        <span className="font-semibold text-neutral-900">USER ID : </span>
+                                                        {userId}
+                                                    </p>
+                                                    <p>
+                                                        <span className="font-semibold text-neutral-900">
+                                                            Pilih Pertanyaan yang bisa kami bantu bosku ? :{' '}
+                                                        </span>
+                                                        {questionTopic || 'Lainnya'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Render Messages */}
+                                        {messages
+                                            .filter(
+                                                (msg) =>
+                                                    !(
+                                                        msg.role === 'user' &&
+                                                        (msg.content.startsWith('Halo CS, User ID saya:') ||
+                                                            msg.content.startsWith('Formulir Bantuan:'))
+                                                    )
+                                            )
+                                            .map((msg, idx, visibleMessages) => {
+                                                if (msg.role === 'system') {
+                                                    const isTakeover = msg.content.includes('diambil alih');
+                                                    return (
+                                                        <div key={msg.id} className="flex justify-center my-3">
+                                                            <span
+                                                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-semibold border shadow-2xs text-center max-w-sm ${isTakeover
                                                                     ? 'bg-amber-100 border-amber-300 text-amber-900'
                                                                     : 'bg-slate-100 border-slate-200 text-slate-700'
-                                                            }`}
-                                                        >
-                                                            {isTakeover ? (
-                                                                <UserCheck className="size-3.5 text-amber-700 shrink-0" />
-                                                            ) : (
-                                                                <Bot className="size-3.5 text-slate-600 shrink-0" />
-                                                            )}
-                                                            <span>{msg.content}</span>
-                                                        </span>
-                                                    </div>
-                                                );
-                                            }
-
-                                            const isUser = msg.role === 'user';
-                                            const firstNonIndex = visibleMessages.findIndex((m) => m.role !== 'user' && m.role !== 'system');
-                                            const firstAdminIndex = visibleMessages.findIndex((m) => m.role === 'admin');
-                                            const isFirstGreeting = !isUser && (idx === firstNonIndex || (msg.role === 'admin' && idx === firstAdminIndex));
-                                            const formMatch =
-                                                !isUser &&
-                                                msg.content.match(/\[FORM:(deposit_status|withdraw_status)\]/i);
-                                            const formType = formMatch ? formMatch[1].toLowerCase() : null;
-                                            const cleanContent = formMatch
-                                                ? msg.content
-                                                    .replace(/\[FORM:(deposit_status|withdraw_status)\]\s*/gi, '')
-                                                    .trim()
-                                                : msg.content;
-
-                                            return (
-                                                <div
-                                                    key={msg.id}
-                                                    className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'
-                                                        }`}
-                                                >
-                                                    {/* Avatar Icon */}
-                                                    {isUser ? (
-                                                        <InitialAvatar
-                                                            name={userId || 'User'}
-                                                            seed={userId || sessionUuid || 'user'}
-                                                            fallback="U"
-                                                            className="size-7 text-xs"
-                                                            title={userId || 'Anda'}
-                                                        />
-                                                    ) : (
-                                                        <div className="relative size-8 shrink-0 rounded-full overflow-hidden border border-neutral-200 shadow-2xs bg-amber-100 flex items-center justify-center">
-                                                            <img
-                                                                src={csAvatarUrl}
-                                                                alt={csAgentName}
-                                                                className="size-full object-cover"
-                                                                onError={(e) => {
-                                                                    (e.target as any).src = '/images/avatars/cs-1.png';
-                                                                }}
-                                                            />
-                                                        </div>
-                                                    )}
-
-                                                    {/* Chat Bubble & In-Chat Form */}
-                                                    <div
-                                                        className={`flex flex-col space-y-1.5 max-w-[85%] ${isUser ? 'items-end' : 'items-start'
-                                                            }`}
-                                                    >
-                                                        <span className="text-[11px] font-bold text-neutral-600 px-1">
-                                                            {isUser ? 'Anda' : csAgentName}
-                                                        </span>
-
-                                                        {formType && (
-                                                            <InChatForm
-                                                                type={formType}
-                                                                headerColor={headerColor}
-                                                                headerTextColor={headerTextColor}
-                                                                defaultUsername={userId}
-                                                                onSubmit={(summaryText) => handleSendMessage(summaryText)}
-                                                            />
-                                                        )}
-
-                                                        {/* Media Attachment (Image or Video) */}
-                                                        {msg.media_url && (
-                                                            <div className="relative overflow-hidden rounded-2xl max-w-full shadow-2xs group">
-                                                                {msg.media_type === 'video' ? (
-                                                                    <video
-                                                                        src={msg.media_url}
-                                                                        controls={msg.status !== 'sending'}
-                                                                        playsInline
-                                                                        className="max-h-60 max-w-full rounded-2xl bg-black"
-                                                                    />
-                                                                ) : (
-                                                                    <img
-                                                                        src={msg.media_url}
-                                                                        alt="Lampiran"
-                                                                        onClick={() => msg.status !== 'sending' && setLightboxMedia({ url: msg.media_url!, type: 'image' })}
-                                                                        className="max-h-60 max-w-full rounded-2xl object-contain cursor-pointer hover:opacity-95 transition-opacity bg-black/5"
-                                                                    />
-                                                                )}
-
-                                                                {/* Uploading Overlay */}
-                                                                {msg.status === 'sending' && (
-                                                                    <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-1.5 p-3 animate-in fade-in duration-200">
-                                                                        <Loader2 className="size-6 animate-spin text-amber-400" />
-                                                                        <span className="text-xs font-semibold text-white tracking-wide">
-                                                                            Mengunggah {msg.media_type === 'video' ? 'video' : 'foto'}...
-                                                                        </span>
-                                                                    </div>
-                                                                )}
-
-                                                                {/* Failed Overlay */}
-                                                                {msg.status === 'failed' && (
-                                                                    <div className="absolute inset-0 bg-rose-950/80 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-1 p-2 text-center animate-in fade-in duration-200">
-                                                                        <AlertCircle className="size-6 text-rose-400 mb-0.5" />
-                                                                        <span className="text-xs font-bold text-rose-200">Gagal Terkirim</span>
-                                                                        <span className="text-[10px] text-rose-300 max-w-[200px] leading-tight">
-                                                                            {msg.error || 'Ukuran melebihi batas atau kendala jaringan'}
-                                                                        </span>
-                                                                    </div>
-                                                                )}
-
-                                                                {/* Sent Badge on Media */}
-                                                                {(msg.status === 'sent' || (!msg.status && isUser)) && (
-                                                                    <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs shadow-xs">
-                                                                        <CheckCheck className="size-3 text-emerald-400" />
-                                                                        <span>Terkirim</span>
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        )}
-
-                                                        {(!formType || cleanContent) && cleanContent !== '[Gambar]' && cleanContent !== '[Video]' && (
-                                                            <div
-                                                                className={`rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs leading-relaxed ${isUser
-                                                                    ? 'rounded-tr-xs bg-neutral-900 text-white'
-                                                                    : 'rounded-tl-xs bg-white border border-neutral-200/90 text-neutral-900'
                                                                     }`}
                                                             >
-                                                                {isUser ? (
-                                                                    <div className="text-white [&_*]:text-white">
-                                                                        <ChatMarkdown content={msg.content} />
-                                                                    </div>
+                                                                {isTakeover ? (
+                                                                    <UserCheck className="size-3.5 text-amber-700 shrink-0" />
                                                                 ) : (
-                                                                    <ChatMarkdown content={cleanContent} />
+                                                                    <Bot className="size-3.5 text-slate-600 shrink-0" />
                                                                 )}
+                                                                <span>{msg.content}</span>
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                }
+
+                                                const isUser = msg.role === 'user';
+                                                const firstNonIndex = visibleMessages.findIndex((m) => m.role !== 'user' && m.role !== 'system');
+                                                const firstAdminIndex = visibleMessages.findIndex((m) => m.role === 'admin');
+                                                const isFirstGreeting = !isUser && (idx === firstNonIndex || (msg.role === 'admin' && idx === firstAdminIndex));
+                                                const formMatch =
+                                                    !isUser &&
+                                                    msg.content.match(/\[FORM:(deposit_status|withdraw_status)\]/i);
+                                                const formType = formMatch ? formMatch[1].toLowerCase() : null;
+                                                const cleanContent = formMatch
+                                                    ? msg.content
+                                                        .replace(/\[FORM:(deposit_status|withdraw_status)\]\s*/gi, '')
+                                                        .trim()
+                                                    : msg.content;
+
+                                                return (
+                                                    <div
+                                                        key={msg.id}
+                                                        className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'
+                                                            }`}
+                                                    >
+                                                        {/* Avatar Icon */}
+                                                        {isUser ? (
+                                                            <InitialAvatar
+                                                                name={userId || 'User'}
+                                                                seed={userId || sessionUuid || 'user'}
+                                                                fallback="U"
+                                                                className="size-7 text-xs"
+                                                                title={userId || 'Anda'}
+                                                            />
+                                                        ) : (
+                                                            <div className="relative size-8 shrink-0 rounded-full overflow-hidden border border-neutral-200 shadow-2xs bg-amber-100 flex items-center justify-center">
+                                                                <img
+                                                                    src={csAvatarUrl}
+                                                                    alt={csAgentName}
+                                                                    className="size-full object-cover"
+                                                                    onError={(e) => {
+                                                                        (e.target as any).src = '/images/avatars/cs-1.png';
+                                                                    }}
+                                                                />
                                                             </div>
                                                         )}
 
-                                                        {/* Tombol Cepat (Pill Buttons) di awal chat */}
-                                                        {isFirstGreeting && chatButtons.length > 0 && (
-                                                            <div className="flex flex-wrap gap-2 pt-1 w-full">
-                                                                {chatButtons.map((btn, bIdx) => {
-                                                                    if (btn.type === 'link') {
+                                                        {/* Chat Bubble & In-Chat Form */}
+                                                        <div
+                                                            className={`flex flex-col space-y-1.5 max-w-[85%] ${isUser ? 'items-end' : 'items-start'
+                                                                }`}
+                                                        >
+                                                            <span className="text-[11px] font-bold text-neutral-600 px-1">
+                                                                {isUser ? 'Anda' : csAgentName}
+                                                            </span>
+
+                                                            {formType && (
+                                                                <InChatForm
+                                                                    type={formType}
+                                                                    headerColor={headerColor}
+                                                                    headerTextColor={headerTextColor}
+                                                                    defaultUsername={userId}
+                                                                    onSubmit={(summaryText) => handleSendMessage(summaryText)}
+                                                                />
+                                                            )}
+
+                                                            {/* Media Attachment (Image or Video) */}
+                                                            {msg.media_url && (
+                                                                <div className="relative overflow-hidden rounded-2xl max-w-full shadow-2xs group">
+                                                                    {msg.media_type === 'video' ? (
+                                                                        <video
+                                                                            src={msg.media_url}
+                                                                            controls={msg.status !== 'sending'}
+                                                                            playsInline
+                                                                            className="max-h-60 max-w-full rounded-2xl bg-black"
+                                                                        />
+                                                                    ) : (
+                                                                        <img
+                                                                            src={msg.media_url}
+                                                                            alt="Lampiran"
+                                                                            onClick={() => msg.status !== 'sending' && setLightboxMedia({ url: msg.media_url!, type: 'image' })}
+                                                                            className="max-h-60 max-w-full rounded-2xl object-contain cursor-pointer hover:opacity-95 transition-opacity bg-black/5"
+                                                                        />
+                                                                    )}
+
+                                                                    {/* Uploading Overlay */}
+                                                                    {msg.status === 'sending' && (
+                                                                        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-1.5 p-3 animate-in fade-in duration-200">
+                                                                            <Loader2 className="size-6 animate-spin text-amber-400" />
+                                                                            <span className="text-xs font-semibold text-white tracking-wide">
+                                                                                Mengunggah {msg.media_type === 'video' ? 'video' : 'foto'}...
+                                                                            </span>
+                                                                        </div>
+                                                                    )}
+
+                                                                    {/* Failed Overlay */}
+                                                                    {msg.status === 'failed' && (
+                                                                        <div className="absolute inset-0 bg-rose-950/80 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-1 p-2 text-center animate-in fade-in duration-200">
+                                                                            <AlertCircle className="size-6 text-rose-400 mb-0.5" />
+                                                                            <span className="text-xs font-bold text-rose-200">Gagal Terkirim</span>
+                                                                            <span className="text-[10px] text-rose-300 max-w-[200px] leading-tight">
+                                                                                {msg.error || 'Ukuran melebihi batas atau kendala jaringan'}
+                                                                            </span>
+                                                                        </div>
+                                                                    )}
+
+                                                                    {/* Sent Badge on Media */}
+                                                                    {(msg.status === 'sent' || (!msg.status && isUser)) && (
+                                                                        <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs shadow-xs">
+                                                                            <CheckCheck className="size-3 text-emerald-400" />
+                                                                            <span>Terkirim</span>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )}
+
+                                                            {(!formType || cleanContent) && cleanContent !== '[Gambar]' && cleanContent !== '[Video]' && (
+                                                                <div
+                                                                    className={`rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs leading-relaxed ${isUser
+                                                                        ? 'rounded-tr-xs bg-neutral-900 text-white'
+                                                                        : 'rounded-tl-xs bg-white border border-neutral-200/90 text-neutral-900'
+                                                                        }`}
+                                                                >
+                                                                    {isUser ? (
+                                                                        <div className="text-white [&_*]:text-white">
+                                                                            <ChatMarkdown content={msg.content} />
+                                                                        </div>
+                                                                    ) : (
+                                                                        <ChatMarkdown content={cleanContent} />
+                                                                    )}
+                                                                </div>
+                                                            )}
+
+                                                            {/* Tombol Cepat (Pill Buttons) di awal chat */}
+                                                            {isFirstGreeting && chatButtons.length > 0 && (
+                                                                <div className="flex flex-wrap gap-2 pt-1 w-full">
+                                                                    {chatButtons.map((btn, bIdx) => {
+                                                                        if (btn.type === 'link') {
+                                                                            return (
+                                                                                <a
+                                                                                    key={bIdx}
+                                                                                    href={btn.value || '#'}
+                                                                                    target="_blank"
+                                                                                    rel="noopener noreferrer"
+                                                                                    className="rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 px-3.5 py-1.5 text-xs font-medium text-neutral-800 shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5 active:scale-95"
+                                                                                >
+                                                                                    <span>{btn.title}</span>
+                                                                                </a>
+                                                                            );
+                                                                        }
                                                                         return (
-                                                                            <a
+                                                                            <button
                                                                                 key={bIdx}
-                                                                                href={btn.value || '#'}
-                                                                                target="_blank"
-                                                                                rel="noopener noreferrer"
+                                                                                type="button"
+                                                                                onClick={() => handleSendMessage(btn.value || btn.title)}
                                                                                 className="rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 px-3.5 py-1.5 text-xs font-medium text-neutral-800 shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5 active:scale-95"
                                                                             >
                                                                                 <span>{btn.title}</span>
-                                                                            </a>
+                                                                            </button>
                                                                         );
-                                                                    }
-                                                                    return (
-                                                                        <button
-                                                                            key={bIdx}
-                                                                            type="button"
-                                                                            onClick={() => handleSendMessage(btn.value || btn.title)}
-                                                                            className="rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 px-3.5 py-1.5 text-xs font-medium text-neutral-800 shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5 active:scale-95"
-                                                                        >
-                                                                            <span>{btn.title}</span>
-                                                                        </button>
-                                                                    );
-                                                                })}
-                                                            </div>
-                                                        )}
-
-                                                        {/* Status & Timestamp */}
-                                                        <div className={`flex items-center gap-1.5 text-[10px] px-1 ${isUser ? 'justify-end text-neutral-500' : 'text-neutral-500'}`}>
-                                                            {msg.created_at && <span>{formatWibDateTime(msg.created_at)}</span>}
-                                                            {isUser && (
-                                                                msg.status === 'sending' ? (
-                                                                    <span className="flex items-center gap-0.5 text-amber-500 font-medium">
-                                                                        <Clock className="size-2.5 animate-spin" />
-                                                                        <span>Mengirim...</span>
-                                                                    </span>
-                                                                ) : msg.status === 'failed' ? (
-                                                                    <span className="flex items-center gap-0.5 text-rose-500 font-bold">
-                                                                        <AlertCircle className="size-2.5" />
-                                                                        <span>Gagal</span>
-                                                                    </span>
-                                                                ) : (
-                                                                    <CheckCheck className="size-3 text-emerald-500" />
-                                                                )
+                                                                    })}
+                                                                </div>
                                                             )}
+
+                                                            {/* Status & Timestamp */}
+                                                            <div className={`flex items-center gap-1.5 text-[10px] px-1 ${isUser ? 'justify-end text-neutral-500' : 'text-neutral-500'}`}>
+                                                                {msg.created_at && <span>{formatWibDateTime(msg.created_at)}</span>}
+                                                                {isUser && (
+                                                                    msg.status === 'sending' ? (
+                                                                        <span className="flex items-center gap-0.5 text-amber-500 font-medium">
+                                                                            <Clock className="size-2.5 animate-spin" />
+                                                                            <span>Mengirim...</span>
+                                                                        </span>
+                                                                    ) : msg.status === 'failed' ? (
+                                                                        <span className="flex items-center gap-0.5 text-rose-500 font-bold">
+                                                                            <AlertCircle className="size-2.5" />
+                                                                            <span>Gagal</span>
+                                                                        </span>
+                                                                    ) : (
+                                                                        <CheckCheck className="size-3 text-emerald-500" />
+                                                                    )
+                                                                )}
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
-                                            );
-                                        })}
+                                                );
+                                            })}
 
-                                    {/* Loading / Typing indicator */}
-                                    {isLoading && (
-                                        <div className="flex items-start gap-2.5">
-                                            <div
-                                                className="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold shadow-2xs"
-                                                style={{ backgroundColor: headerColor, color: headerTextColor }}
-                                            >
-                                                <Bot className="size-4" />
-                                            </div>
-                                            <div className="rounded-2xl rounded-tl-xs bg-white border border-neutral-200/90 px-4 py-3 shadow-2xs">
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className="size-1.5 animate-bounce rounded-full bg-amber-500 [animation-delay:-0.3s]" />
-                                                    <span className="size-1.5 animate-bounce rounded-full bg-amber-500 [animation-delay:-0.15s]" />
-                                                    <span className="size-1.5 animate-bounce rounded-full bg-amber-500" />
+                                        {/* Loading / Typing indicator */}
+                                        {isLoading && (
+                                            <div className="flex items-start gap-2.5">
+                                                <div
+                                                    className="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold shadow-2xs"
+                                                    style={{ backgroundColor: headerColor, color: headerTextColor }}
+                                                >
+                                                    <Bot className="size-4" />
+                                                </div>
+                                                <div className="rounded-2xl rounded-tl-xs bg-white border border-neutral-200/90 px-4 py-3 shadow-2xs">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="size-1.5 animate-bounce rounded-full bg-amber-500 [animation-delay:-0.3s]" />
+                                                        <span className="size-1.5 animate-bounce rounded-full bg-amber-500 [animation-delay:-0.15s]" />
+                                                        <span className="size-1.5 animate-bounce rounded-full bg-amber-500" />
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    )}
+                                        )}
 
-                                    <div ref={messagesEndRef} />
-                                </div>
-                            )}
-                        </>
-                    )}
-                </div>
+                                        <div ref={messagesEndRef} />
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
                 )}
 
                 {/* ============================================================== */}
