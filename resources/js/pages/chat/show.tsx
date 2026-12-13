@@ -37,6 +37,7 @@ import { getChatScrollbarStyle } from '@/lib/scrollbar-theme';
 import {
     DEFAULT_CHAT_TEMPLATES,
     PRESET_AVATARS,
+    resolveChatLayoutModel,
     resolveCsProfiles,
     type ChatTemplate,
     type PresetAvatar,
@@ -61,6 +62,7 @@ interface ApplicationData {
     name: string;
     description?: string | null;
     welcome_message?: string | null;
+    theme?: string;
     chat_settings?: Record<string, any> | null;
     is_active: boolean;
 }
@@ -809,10 +811,16 @@ export default function ChatShow({
     // Kondisi apakah sedang di halaman Beranda awal (belum mulai chat sama sekali)
     const isFirstTimeLanding =
         !isSessionExpired && activeTab === 'beranda' && !hasSubmittedForm && messages.length === 0;
+    const layoutModel = resolveChatLayoutModel(application.theme, cs);
+    const isCenteredLayout = !isEmbed && layoutModel === 'centered';
 
     return (
         <div
-            className="flex h-dvh min-h-0 w-full overflow-hidden transition-colors"
+            className={
+                isCenteredLayout
+                    ? 'flex flex-col items-center justify-center h-dvh min-h-0 w-full overflow-hidden transition-colors md:px-6 md:py-5'
+                    : 'flex h-dvh min-h-0 w-full overflow-hidden transition-colors'
+            }
             style={{ backgroundColor: bgColor }}
         >
             <Head>
@@ -821,9 +829,9 @@ export default function ChatShow({
             </Head>
 
             {/* ============================================================== */}
-            {/* LEFT SPLIT COLUMN: BRAND WELCOME SPLASH (PERSIS 50% LAYAR KIRI) */}
+            {/* MODEL 1 (SPLIT): BRAND SPLASH DI KIRI 50% | MODEL 2: DI ATAS KARTU */}
             {/* ============================================================== */}
-            {!isEmbed && (
+            {!isEmbed && !isCenteredLayout && (
                 <div
                     className="hidden md:flex md:w-1/2 h-full flex-col justify-center items-center px-8 lg:px-16 xl:px-24 relative select-none transition-colors"
                     style={{ color: textColor }}
@@ -862,11 +870,47 @@ export default function ChatShow({
                 </div>
             )}
 
+            {isCenteredLayout && (
+                <div
+                    className="hidden md:flex flex-col items-center text-center max-w-lg px-4 mb-3.5 select-none transition-colors shrink-0"
+                    style={{ color: textColor }}
+                >
+                    <div className="flex items-center justify-center mb-1.5">
+                        {customIconUrl ? (
+                            <img
+                                src={customIconUrl}
+                                alt="Logo"
+                                className="h-10 w-auto max-w-[180px] object-contain drop-shadow-xs"
+                            />
+                        ) : (
+                            <Sparkles className="size-7" style={{ color: headerColor }} />
+                        )}
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-widest opacity-75">
+                        {splashSubtitle}
+                    </span>
+                    <h1 className="text-xl lg:text-2xl font-extrabold tracking-tight leading-snug mt-0.5">
+                        {splashTitle}
+                    </h1>
+                    {splashDescription && (
+                        <p className="text-xs font-medium opacity-85 mt-0.5 line-clamp-1">
+                            {splashDescription}
+                        </p>
+                    )}
+                </div>
+            )}
+
             {/* ============================================================== */}
-            {/* RIGHT COLUMN: INTERACTIVE LIVE CHAT WIDGET (PERSIS 50% LAYAR KANAN) */}
+            {/* INTERACTIVE LIVE CHAT WIDGET                                   */}
             {/* ============================================================== */}
             <div
-                className={`flex flex-col w-full ${isEmbed ? 'h-full min-h-0' : 'md:w-1/2 h-full min-h-0'} bg-white border-l border-amber-200/80 shadow-2xl overflow-hidden`}
+                className={
+                    isEmbed
+                        ? 'flex flex-col w-full h-full min-h-0 bg-white shadow-2xl overflow-hidden'
+                        : isCenteredLayout
+                            ? 'flex flex-col w-full flex-1 min-h-0 md:max-w-[460px] md:max-h-[700px] md:rounded-3xl md:border md:border-black/10 bg-white shadow-2xl overflow-hidden'
+                            : 'flex flex-col w-full md:w-1/2 h-full min-h-0 bg-white border-l border-amber-200/80 shadow-2xl overflow-hidden'
+                }
                 style={getChatScrollbarStyle(headerColor, bgColor, headerTextColor)}
             >
                 {/* ============================================================== */}

@@ -19,11 +19,24 @@ class UpdateApplicationRequest extends FormRequest
         /** @var Application|null $application */
         $application = $this->route('application');
 
-        if (! $user || ! $application) {
+        if (! $user || ! $application || ! $user->canAccessApplication($application->id)) {
             return false;
         }
 
-        return $user->canAccessApplication($application->id);
+        if (! $user->isPrimarySuperAdmin()) {
+            $currentTheme = $application->theme;
+            $incomingTheme = $this->input('theme');
+            $incomingLayoutModel = $this->input('chat_settings.layout_model');
+
+            if (
+                ($incomingTheme !== null && $incomingTheme !== $currentTheme)
+                || ($incomingLayoutModel !== null && $incomingLayoutModel !== $currentTheme)
+            ) {
+                abort(403, 'Hanya Super Admin yang berhak mengganti theme tampilan aplikasi.');
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -61,6 +74,9 @@ class UpdateApplicationRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:1000'],
             'welcome_message' => ['nullable', 'string', 'max:5000'],
             'chat_settings' => ['nullable', 'array'],
+            'chat_settings.*' => ['nullable'],
+            'theme' => ['nullable', 'string', Rule::in(Application::THEMES)],
+            'chat_settings.layout_model' => ['nullable', 'string', Rule::in(Application::THEMES)],
             'system_prompt' => ['required', 'string', 'max:20000'],
             'model' => ['nullable', 'string', 'max:100'],
             'temperature' => ['nullable', 'numeric', 'between:0,2'],

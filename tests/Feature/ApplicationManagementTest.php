@@ -842,3 +842,134 @@ test('admin can customize 4 CS bot profiles and duplicator clones custom CS phot
     Storage::disk('public')->assertExists(str_replace('/storage/', '', $clonedAvatarUri));
     expect(Storage::disk('public')->get(str_replace('/storage/', '', $clonedAvatarUri)))->toBe($customAvatarBytes);
 });
+
+test('only super_admin can switch per-application theme in database while regular admin cannot', function () {
+    $app1 = Application::factory()->create([
+        'app_id' => 'theme-app-1',
+        'name' => 'Theme App 1',
+        'system_prompt' => 'Prompt theme 1.',
+        'theme' => 'split',
+        'is_active' => true,
+    ]);
+    $app2 = Application::factory()->create([
+        'app_id' => 'theme-app-2',
+        'name' => 'Theme App 2',
+        'system_prompt' => 'Prompt theme 2.',
+        'theme' => 'split',
+        'is_active' => true,
+    ]);
+    $this->admin->update(['assigned_application_ids' => [$app1->id, $app2->id]]);
+
+    // Regular admin sees canManageTheme = false and cannot alter theme or layout_model
+    $this->actingAs($this->admin)
+        ->withSession(['current_app_id' => $app2->app_id])
+        ->get('/setting')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('canManageTheme', false)
+            ->where('application.theme', 'split')
+        );
+
+    $this->actingAs($this->admin)
+        ->from('/setting')
+        ->put("/admin/applications/{$app2->id}", [
+            'name' => 'Theme App 2',
+            'app_id' => 'theme-app-2',
+            'system_prompt' => 'Prompt theme 2.',
+            'theme' => 'centered',
+            'is_active' => true,
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($this->admin)
+        ->from('/setting')
+        ->put("/admin/applications/{$app2->id}", [
+            'name' => 'Theme App 2',
+            'app_id' => 'theme-app-2',
+            'system_prompt' => 'Prompt theme 2.',
+            'is_active' => true,
+            'chat_settings' => [
+                'layout_model' => 'centered',
+            ],
+        ])
+        ->assertForbidden();
+
+    // Regular admin updating other settings while keeping existing theme succeeds
+    $this->actingAs($this->admin)
+        ->from('/setting')
+        ->put("/admin/applications/{$app2->id}", [
+            'name' => 'Theme App 2 Updated',
+            'app_id' => 'theme-app-2',
+            'system_prompt' => 'Prompt theme 2.',
+            'theme' => 'split',
+            'is_active' => true,
+        ])
+        ->assertRedirect('/setting');
+
+    expect($app2->fresh()->theme)->toBe('split');
+
+    // Invalid theme fails validation for super_admin
+    $this->actingAs($this->superAdmin)
+        ->from('/setting')
+        ->put("/admin/applications/{$app2->id}", [
+            'name' => 'Theme App 2 Updated',
+            'app_id' => 'theme-app-2',
+            'system_prompt' => 'Prompt theme 2.',
+            'theme' => 'invalid_layout',
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('theme');
+
+    // Super admin sees canManageTheme = true and switches App 2 to 'centered' while App 1 stays 'split'
+    $this->actingAs($this->superAdmin)
+        ->withSession(['current_app_id' => $app2->app_id])
+        ->get('/setting')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('canManageTheme', true)
+            ->where('application.theme', 'split')
+        );
+
+    $this->actingAs($this->superAdmin)
+        ->from('/setting')
+        ->put("/admin/applications/{$app2->id}", [
+            'name' => 'Theme App 2 Updated',
+            'app_id' => 'theme-app-2',
+            'system_prompt' => 'Prompt theme 2.',
+            'theme' => 'centered',
+            'is_active' => true,
+            'chat_settings' => [
+                'bg_color' => '#EEF2FF',
+            ],
+        ])
+        ->assertRedirect('/setting');
+
+    expect($app1->fresh()->theme)->toBe('split');
+    expect($app2->fresh()->theme)->toBe('centered');
+
+    // Each app renders its own theme on public chat
+    $this->get("/chat/{$app1->app_id}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('chat/show')
+            ->where('application.theme', 'split')
+        );
+
+    $this->get("/chat/{$app2->app_id}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('chat/show')
+            ->where('application.theme', 'centered')
+        );
+
+    // Duplicating App 2 preserves its database theme
+    $this->actingAs($this->superAdmin)
+        ->post("/admin/applications/{$app2->id}/duplicate", [
+            'name' => 'Theme App 2 Clone',
+            'app_id' => 'theme-app-2-clone',
+        ])
+        ->assertRedirect('/setting');
+
+    $cloned = Application::where('app_id', 'theme-app-2-clone')->firstOrFail();
+    expect($cloned->theme)->toBe('centered');
+});

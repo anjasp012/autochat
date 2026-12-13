@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Application;
 use App\Models\SystemSetting;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class StoreApplicationRequest extends FormRequest
 {
@@ -30,6 +32,7 @@ class StoreApplicationRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:1000'],
             'welcome_message' => ['nullable', 'string', 'max:5000'],
             'chat_settings' => ['nullable', 'array'],
+            'theme' => ['nullable', 'string', Rule::in(Application::THEMES)],
             'system_prompt' => ['required', 'string', 'max:20000'],
             'model' => ['nullable', 'string', 'max:100'],
             'temperature' => ['nullable', 'numeric', 'between:0,2'],
@@ -51,6 +54,7 @@ class StoreApplicationRequest extends FormRequest
             'app_id' => Str::slug((string) $appId),
             'app_id' => Str::slug((string) $appId),
             'model' => $this->input('model') ?: (SystemSetting::get('ai_model') ?: config('ai.model', 'openai/gpt-oss-120b')),
+            'theme' => $this->input('theme') ?: 'split',
             'temperature' => (float) ($this->input('temperature') ?? 0.70),
             'max_tokens' => (int) ($this->input('max_tokens') ?? 2048),
             'is_active' => $this->boolean('is_active', true),

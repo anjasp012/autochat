@@ -29,6 +29,7 @@ class ApplicationDuplicator
                 'description' => $source->description,
                 'welcome_message' => $source->welcome_message,
                 'chat_settings' => $clonedSettings,
+                'theme' => $source->theme,
                 'system_prompt' => $source->system_prompt,
                 'model' => $source->model,
                 'temperature' => $source->temperature,

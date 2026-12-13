@@ -1,3 +1,43 @@
+export type ChatLayoutModel = 'split' | 'centered';
+
+export const CHAT_LAYOUT_MODELS: ReadonlyArray<{
+    id: ChatLayoutModel;
+    label: string;
+    description: string;
+}> = [
+    {
+        id: 'split',
+        label: 'Model 1: Split 50/50',
+        description: 'Splash brand di kiri & panel chat penuh kanan',
+    },
+    {
+        id: 'centered',
+        label: 'Model 2: Kartu Terpusat',
+        description: 'Header brand & kartu chat mengambang di tengah',
+    },
+];
+
+export function resolveChatLayoutModel(
+    themeOrSettings?: string | Record<string, any> | null,
+    chatSettings?: Record<string, any> | null
+): ChatLayoutModel {
+    if (typeof themeOrSettings === 'string') {
+        if (themeOrSettings === 'centered') {
+            return 'centered';
+        }
+        if (themeOrSettings === 'split') {
+            return 'split';
+        }
+    }
+
+    const fallbackSettings =
+        typeof themeOrSettings === 'object' && themeOrSettings !== null
+            ? themeOrSettings
+            : chatSettings;
+
+    return fallbackSettings?.layout_model === 'centered' ? 'centered' : 'split';
+}
+
 export interface ChatTemplate {
     id: string;
     topic: string;

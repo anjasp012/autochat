@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $app_id
  * @property string $name
  * @property string|null $description
+ * @property string $theme
  * @property string $system_prompt
  * @property string $model
  * @property float $temperature
@@ -36,6 +37,7 @@ use Illuminate\Support\Carbon;
     'description',
     'welcome_message',
     'chat_settings',
+    'theme',
     'system_prompt',
     'model',
     'temperature',
@@ -46,6 +48,21 @@ class Application extends Model
 {
     /** @use HasFactory<ApplicationFactory> */
     use HasFactory;
+
+    /**
+     * Supported visitor chat page layout themes.
+     *
+     * @var array<int, string>
+     */
+    public const THEMES = ['split', 'centered'];
+
+    /**
+     * Get the normalized theme model name.
+     */
+    protected function getThemeAttribute(?string $value): string
+    {
+        return in_array($value, self::THEMES, true) ? $value : 'split';
+    }
 
     /**
      * Get the attributes that should be cast.

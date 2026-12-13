@@ -37,6 +37,7 @@ class ApplicationController extends Controller
 
         return Inertia::render('admin/settings/index', [
             'application' => $application,
+            'canManageTheme' => $user->isPrimarySuperAdmin(),
         ]);
     }
 
@@ -156,7 +157,18 @@ class ApplicationController extends Controller
                 ->with('success', "Daftar automate untuk '{$application->name}' berhasil diperbarui.");
         }
 
-        $application->update($request->validated());
+        $validated = $request->validated();
+        $resolvedTheme = $user->isPrimarySuperAdmin()
+            ? ($validated['theme'] ?? ($validated['chat_settings']['layout_model'] ?? $application->theme))
+            : $application->theme;
+
+        $validated['theme'] = in_array($resolvedTheme, Application::THEMES, true) ? $resolvedTheme : 'split';
+
+        if (isset($validated['chat_settings']) && is_array($validated['chat_settings'])) {
+            $validated['chat_settings']['layout_model'] = $validated['theme'];
+        }
+
+        $application->update($validated);
 
         // Keep current session in sync with updated app_id
         $request->session()->put('current_app_id', $application->app_id);

@@ -51,6 +51,7 @@ class ChatController extends Controller
                 'name' => $application->name,
                 'description' => $application->description,
                 'welcome_message' => $application->welcome_message,
+                'theme' => $application->theme,
                 'chat_settings' => $application->chat_settings,
                 'is_active' => (bool) $application->is_active,
             ],

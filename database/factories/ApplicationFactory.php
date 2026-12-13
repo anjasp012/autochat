@@ -23,6 +23,7 @@ class ApplicationFactory extends Factory
             'description' => fake()->sentence(),
             'system_prompt' => 'Anda adalah asisten AI yang ramah dan membantu.',
             'model' => 'openai/gpt-oss-120b',
+            'theme' => 'split',
             'temperature' => 0.70,
             'max_tokens' => 2048,
             'is_active' => true,
