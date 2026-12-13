@@ -10,7 +10,7 @@ export interface ApplicationSummary {
 export interface ApplicationDetail extends ApplicationSummary {
     description: string | null;
     welcome_message?: string | null;
-    theme?: 'split' | 'centered' | string;
+    theme?: 'split' | 'modern' | string;
     chat_settings?: Record<string, any> | null;
     system_prompt: string;
     model: string;

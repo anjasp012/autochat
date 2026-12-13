@@ -812,15 +812,11 @@ export default function ChatShow({
     const isFirstTimeLanding =
         !isSessionExpired && activeTab === 'beranda' && !hasSubmittedForm && messages.length === 0;
     const layoutModel = resolveChatLayoutModel(application.theme, cs);
-    const isCenteredLayout = !isEmbed && layoutModel === 'centered';
+    const isModernTheme = layoutModel === 'modern';
 
     return (
         <div
-            className={
-                isCenteredLayout
-                    ? 'flex flex-col items-center justify-center h-dvh min-h-0 w-full overflow-hidden transition-colors md:px-6 md:py-5'
-                    : 'flex h-dvh min-h-0 w-full overflow-hidden transition-colors'
-            }
+            className="flex h-dvh min-h-0 w-full overflow-hidden transition-colors"
             style={{ backgroundColor: bgColor }}
         >
             <Head>
@@ -829,9 +825,9 @@ export default function ChatShow({
             </Head>
 
             {/* ============================================================== */}
-            {/* MODEL 1 (SPLIT): BRAND SPLASH DI KIRI 50% | MODEL 2: DI ATAS KARTU */}
+            {/* LEFT SPLIT COLUMN: BRAND WELCOME SPLASH (TETAP 50% KIRI)        */}
             {/* ============================================================== */}
-            {!isEmbed && !isCenteredLayout && (
+            {!isEmbed && (
                 <div
                     className="hidden md:flex md:w-1/2 h-full flex-col justify-center items-center px-8 lg:px-16 xl:px-24 relative select-none transition-colors"
                     style={{ color: textColor }}
@@ -870,56 +866,28 @@ export default function ChatShow({
                 </div>
             )}
 
-            {isCenteredLayout && (
-                <div
-                    className="hidden md:flex flex-col items-center text-center max-w-lg px-4 mb-3.5 select-none transition-colors shrink-0"
-                    style={{ color: textColor }}
-                >
-                    <div className="flex items-center justify-center mb-1.5">
-                        {customIconUrl ? (
-                            <img
-                                src={customIconUrl}
-                                alt="Logo"
-                                className="h-10 w-auto max-w-[180px] object-contain drop-shadow-xs"
-                            />
-                        ) : (
-                            <Sparkles className="size-7" style={{ color: headerColor }} />
-                        )}
-                    </div>
-                    <span className="text-[10px] font-bold uppercase tracking-widest opacity-75">
-                        {splashSubtitle}
-                    </span>
-                    <h1 className="text-xl lg:text-2xl font-extrabold tracking-tight leading-snug mt-0.5">
-                        {splashTitle}
-                    </h1>
-                    {splashDescription && (
-                        <p className="text-xs font-medium opacity-85 mt-0.5 line-clamp-1">
-                            {splashDescription}
-                        </p>
-                    )}
-                </div>
-            )}
-
             {/* ============================================================== */}
-            {/* INTERACTIVE LIVE CHAT WIDGET                                   */}
+            {/* RIGHT COLUMN: INTERACTIVE LIVE CHAT WIDGET (50% KANAN)          */}
             {/* ============================================================== */}
             <div
-                className={
-                    isEmbed
-                        ? 'flex flex-col w-full h-full min-h-0 bg-white shadow-2xl overflow-hidden'
-                        : isCenteredLayout
-                            ? 'flex flex-col w-full flex-1 min-h-0 md:max-w-[460px] md:max-h-[700px] md:rounded-3xl md:border md:border-black/10 bg-white shadow-2xl overflow-hidden'
-                            : 'flex flex-col w-full md:w-1/2 h-full min-h-0 bg-white border-l border-amber-200/80 shadow-2xl overflow-hidden'
-                }
+                className={`flex flex-col w-full ${isEmbed ? 'h-full min-h-0' : 'md:w-1/2 h-full min-h-0'} ${
+                    isModernTheme && activeTab === 'beranda'
+                        ? 'bg-[#10121a] border-l border-white/10'
+                        : 'bg-white border-l border-amber-200/80'
+                } shadow-2xl overflow-hidden transition-colors`}
                 style={getChatScrollbarStyle(headerColor, bgColor, headerTextColor)}
             >
                 {/* ============================================================== */}
-                {/* TOP HEADER BAR (HIDDEN ON BANTUAN VIEW WHICH USES ITS OWN HEADER) */}
+                {/* TOP HEADER BAR (UNTUK MODEL 1, ATAU TAB PESAN DI MODEL 2)       */}
                 {/* ============================================================== */}
-                {activeTab !== 'bantuan' && (
+                {activeTab !== 'bantuan' && !(isModernTheme && activeTab === 'beranda') && (
                     <div
                         className="px-5 py-4 shrink-0 shadow-sm border-b border-black/10 transition-colors"
-                        style={{ backgroundColor: headerColor, color: headerTextColor }}
+                        style={
+                            isModernTheme
+                                ? { backgroundColor: '#141722', color: '#ffffff' }
+                                : { backgroundColor: headerColor, color: headerTextColor }
+                        }
                     >
                         <div className="flex items-center justify-between">
                             {/* App Title & Brand (Tanpa background & tanpa border rounded) */}
@@ -932,12 +900,12 @@ export default function ChatShow({
                                             className="h-7 w-auto max-w-[120px] object-contain"
                                         />
                                     ) : (
-                                        <Sparkles className="size-5 shrink-0" />
+                                        <Sparkles className="size-5 shrink-0" style={isModernTheme ? { color: headerColor } : undefined} />
                                     )}
                                 </div>
                                 <span
                                     className="font-extrabold text-sm tracking-wide uppercase truncate"
-                                    style={{ color: headerTextColor }}
+                                    style={isModernTheme ? { color: '#ffffff' } : { color: headerTextColor }}
                                 >
                                     {headerTitle}
                                 </span>
@@ -948,8 +916,12 @@ export default function ChatShow({
                                 <button
                                     type="button"
                                     onClick={() => setShowCloseConfirm(true)}
-                                    className="flex size-8 items-center justify-center rounded-full bg-black/10 hover:bg-black/20 dark:bg-white/15 dark:hover:bg-white/25 transition-all cursor-pointer shrink-0 active:scale-95"
-                                    style={{ color: headerTextColor }}
+                                    className={`flex size-8 items-center justify-center rounded-full transition-all cursor-pointer shrink-0 active:scale-95 ${
+                                        isModernTheme
+                                            ? 'bg-white/10 hover:bg-white/20 text-white'
+                                            : 'bg-black/10 hover:bg-black/20 dark:bg-white/15 dark:hover:bg-white/25'
+                                    }`}
+                                    style={isModernTheme ? undefined : { color: headerTextColor }}
                                     title="Tutup Percakapan"
                                 >
                                     <X className="size-4.5 stroke-2.5" />
@@ -1049,9 +1021,212 @@ export default function ChatShow({
                         onStartChat={() => setActiveTab('pesan')}
                     />
                 ) : (
-                    <div className="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-6 space-y-4 chat-mini-scrollbar">
-                        {/* TAB 1: BERANDA (HOME VIEW - Persis Screenshot 1) */}
+                    <div
+                        className={`flex-1 overflow-y-auto chat-mini-scrollbar ${
+                            isModernTheme && activeTab === 'beranda'
+                                ? 'bg-[#10121a] p-0 space-y-0'
+                                : 'bg-slate-50/70 p-4 sm:p-6 space-y-4'
+                        }`}
+                    >
+                        {/* TAB 1: BERANDA */}
                         {activeTab === 'beranda' && (
+                            isModernTheme ? (
+                                /* MODEL 2: MODERN HERO HUB (DARK GLASS + FULL-BLEED HERO BANNER) */
+                                <div className="flex flex-col min-h-full bg-[#10121a] text-white">
+                                    {/* Edge-to-Edge Hero Banner + Floating Brand & CS Avatars */}
+                                    <div className="relative w-full overflow-hidden shrink-0">
+                                        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-4 pt-3.5">
+                                            <div className="inline-flex items-center gap-2 rounded-full bg-black/50 backdrop-blur-md border border-white/15 px-3 py-1.5 min-w-0 max-w-[60%]">
+                                                {customIconUrl ? (
+                                                    <img
+                                                        src={customIconUrl}
+                                                        alt="Logo"
+                                                        className="h-4 w-auto max-w-[64px] object-contain shrink-0"
+                                                    />
+                                                ) : (
+                                                    <Sparkles className="size-3.5 shrink-0" style={{ color: headerColor }} />
+                                                )}
+                                                <span className="text-[11px] font-extrabold tracking-wide uppercase truncate text-white">
+                                                    {headerTitle}
+                                                </span>
+                                            </div>
+
+                                            <div className="inline-flex items-center gap-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/15 px-2 py-1 shrink-0">
+                                                <div className="flex items-center -space-x-2">
+                                                    {activeProfiles.slice(0, 4).map((av, idx) => (
+                                                        <img
+                                                            key={av.id || idx}
+                                                            src={av.url}
+                                                            alt={av.name}
+                                                            className="size-6 rounded-full object-cover ring-1.5 ring-neutral-900 bg-neutral-800"
+                                                            onError={(e) => {
+                                                                (e.target as any).src = '/images/avatars/cs-1.png';
+                                                            }}
+                                                        />
+                                                    ))}
+                                                </div>
+                                                <span className="relative flex size-2 shrink-0" title="Online 24/7">
+                                                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                                                    <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {isPhotoBanner ? (
+                                            <div className="relative w-full">
+                                                <img
+                                                    src={bannerImageUrl}
+                                                    alt={bannerTitle || 'Banner'}
+                                                    className="w-full max-h-56 object-cover block"
+                                                />
+                                                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#10121a] via-transparent to-black/45" />
+                                            </div>
+                                        ) : (
+                                            <div className="relative overflow-hidden bg-gradient-to-br from-neutral-950 via-[#181b28] to-neutral-900 px-5 pt-16 pb-10 text-center">
+                                                <div
+                                                    className="pointer-events-none absolute -top-10 right-4 size-36 rounded-full blur-3xl opacity-25"
+                                                    style={{ backgroundColor: headerColor }}
+                                                />
+                                                <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[10px] font-bold tracking-wide text-white mb-2.5">
+                                                    <Sparkles className="size-3" style={{ color: headerColor }} />
+                                                    <span>{bannerBadge}</span>
+                                                </div>
+                                                <h3
+                                                    className="text-2xl font-black tracking-wide uppercase"
+                                                    style={{ color: headerColor }}
+                                                >
+                                                    {bannerTitle}
+                                                </h3>
+                                                <p className="text-xs text-neutral-300 mt-1.5 line-clamp-2 max-w-sm mx-auto leading-relaxed">
+                                                    {bannerDesc}
+                                                </p>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Overlapping Dark-Glass Content Sheet */}
+                                    <div className="relative z-10 -mt-4 flex-1 rounded-t-3xl bg-[#10121a] px-4 sm:px-6 pt-4 pb-5 space-y-3.5 border-t border-white/10">
+                                        {/* Assistant Row + Welcome Content Card */}
+                                        <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-4 space-y-3 backdrop-blur-xs">
+                                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                                                <div className="flex items-center gap-2.5 min-w-0">
+                                                    <div className="relative shrink-0">
+                                                        <img
+                                                            src={csAvatarUrl}
+                                                            alt={csAgentName}
+                                                            className="size-9 rounded-full object-cover ring-2 ring-white/20 bg-neutral-800"
+                                                            onError={(e) => {
+                                                                (e.target as any).src = '/images/avatars/cs-1.png';
+                                                            }}
+                                                        />
+                                                        <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-[#10121a]" />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <p className="text-xs font-bold tracking-wide text-white uppercase truncate">
+                                                            {headerTitle} ASSISTANT
+                                                        </p>
+                                                        <p className="text-[11px] text-neutral-400 truncate">
+                                                            {csAgentName} • Siap membantu 24/7
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <span
+                                                    className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                                                    style={{ backgroundColor: `${headerColor}22`, color: headerColor }}
+                                                >
+                                                    ONLINE
+                                                </span>
+                                            </div>
+
+                                            <div className="text-xs leading-relaxed text-neutral-200 [&_strong]:text-white [&_a]:font-semibold [&_a]:underline">
+                                                <ChatMarkdown content={defaultWelcomeMessage} />
+                                            </div>
+                                        </div>
+
+                                        {/* Quick Action Pills */}
+                                        {homeButtons.length > 0 && (
+                                            <div
+                                                className={`grid gap-2 ${homeButtons.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}
+                                            >
+                                                {homeButtons.map((item, idx) => {
+                                                    const isHovered = hoveredBtn === idx;
+                                                    const cardStyle = isHovered
+                                                        ? { borderColor: headerColor, backgroundColor: `${headerColor}1a` }
+                                                        : undefined;
+
+                                                    if (item.type === 'link') {
+                                                        return (
+                                                            <a
+                                                                key={idx}
+                                                                href={item.value || '#'}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                onMouseEnter={() => setHoveredBtn(idx)}
+                                                                onMouseLeave={() => setHoveredBtn(null)}
+                                                                style={cardStyle}
+                                                                className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-3 text-left transition-all cursor-pointer"
+                                                            >
+                                                                <span className="text-xs font-semibold text-white truncate">
+                                                                    {item.title || `Tombol ${idx + 1}`}
+                                                                </span>
+                                                                <ExternalLink
+                                                                    className="size-3.5 text-neutral-400 shrink-0"
+                                                                    style={isHovered ? { color: headerColor } : {}}
+                                                                />
+                                                            </a>
+                                                        );
+                                                    }
+
+                                                    return (
+                                                        <button
+                                                            key={idx}
+                                                            type="button"
+                                                            onMouseEnter={() => setHoveredBtn(idx)}
+                                                            onMouseLeave={() => setHoveredBtn(null)}
+                                                            style={cardStyle}
+                                                            onClick={() => {
+                                                                if (isSessionExpired) {
+                                                                    handleStartNewChat();
+                                                                } else {
+                                                                    setActiveTab('pesan');
+                                                                    if (hasSubmittedForm) {
+                                                                        handleSendMessage(item.value);
+                                                                    }
+                                                                }
+                                                            }}
+                                                            className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-3 text-left transition-all cursor-pointer"
+                                                        >
+                                                            <span className="text-xs font-semibold text-white truncate">
+                                                                {item.title || `Tombol ${idx + 1}`}
+                                                            </span>
+                                                            <ArrowUpRight
+                                                                className="size-3.5 text-neutral-400 shrink-0"
+                                                                style={isHovered ? { color: headerColor } : {}}
+                                                            />
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+
+                                        {/* Tombol Bantuan ke Daftar Artikel */}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedHelpArticleId(null);
+                                                setActiveTab('bantuan');
+                                            }}
+                                            className="w-full flex items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.05] hover:bg-white/[0.09] px-3.5 py-2.5 text-left text-xs text-neutral-300 transition-colors cursor-pointer"
+                                        >
+                                            <span className="flex items-center gap-2.5">
+                                                <Search className="size-4 text-neutral-400 shrink-0" />
+                                                <span>Cari bantuan</span>
+                                            </span>
+                                            <HelpCircle className="size-3.5 text-neutral-400 shrink-0" />
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
                             <div className="space-y-4">
                                 {/* Banner Beranda: Foto Penuh atau Kartu Teks Promosi */}
                                 {isPhotoBanner ? (
@@ -1168,6 +1343,7 @@ export default function ChatShow({
                                     </button>
                                 </div>
                             </div>
+                            )
                         )}
 
                         {/* TAB 2: PESAN (MESSAGES) */}
@@ -1641,7 +1817,13 @@ export default function ChatShow({
                 {/* ============================================================== */}
                 {isSessionExpired ? (
                     /* JIKA SESI KEDALUWARSA: TAMPILKAN TOMBOL MULAI CHAT BARU DI PALING BAWAH */
-                    <div className="border-t border-neutral-200 bg-white px-3 pt-3 pb-[calc(1.35rem+env(safe-area-inset-bottom))] md:p-4 shrink-0">
+                    <div
+                        className={`px-3 pt-3 pb-[calc(1.35rem+env(safe-area-inset-bottom))] md:p-4 shrink-0 border-t ${
+                            isModernTheme && activeTab === 'beranda'
+                                ? 'border-white/10 bg-[#10121a]'
+                                : 'border-neutral-200 bg-white'
+                        }`}
+                    >
                         <button
                             type="button"
                             onClick={handleStartNewChat}
@@ -1653,8 +1835,14 @@ export default function ChatShow({
                         </button>
                     </div>
                 ) : isFirstTimeLanding ? (
-                    /* JIKA PERTAMA KALI (BERANDA AWAL): TOMBOL KIRIM PESAN DI PALING BAWAH MENGGANTIKAN 3 TAB (Persis Screenshot 1) */
-                    <div className="border-t border-neutral-200 bg-white px-3 pt-3 pb-[calc(1.35rem+env(safe-area-inset-bottom))] md:p-4 shrink-0">
+                    /* JIKA PERTAMA KALI (BERANDA AWAL): TOMBOL MULAI CHAT / KIRIM PESAN */
+                    <div
+                        className={`px-3 pt-3 pb-[calc(1.35rem+env(safe-area-inset-bottom))] md:p-4 shrink-0 border-t ${
+                            isModernTheme
+                                ? 'border-white/10 bg-[#10121a]'
+                                : 'border-neutral-200 bg-white'
+                        }`}
+                    >
                         <button
                             type="button"
                             onClick={() => {
@@ -1667,13 +1855,19 @@ export default function ChatShow({
                             className="w-full flex items-center justify-center gap-2 rounded-xl font-bold py-3.5 text-xs sm:text-sm shadow-sm transition-transform active:scale-[0.99] cursor-pointer"
                             style={{ backgroundColor: headerColor, color: headerTextColor }}
                         >
-                            <span>Kirim Pesan</span>
+                            <span>{isModernTheme ? 'Mulai Obrolan' : 'Kirim Pesan'}</span>
                             <ArrowRight className="size-4" />
                         </button>
                     </div>
                 ) : (
                     /* JIKA SUDAH MULAI CHAT: MUNCULKAN 3 TAB (Beranda, Pesan, Bantuan) */
-                    <div className="border-t border-neutral-200 bg-white px-6 pt-2.5 pb-[calc(0.9rem+env(safe-area-inset-bottom))] md:py-2.5 shrink-0 flex flex-col items-center gap-1.5 select-none">
+                    <div
+                        className={`border-t px-6 pt-2.5 pb-[calc(0.9rem+env(safe-area-inset-bottom))] md:py-2.5 shrink-0 flex flex-col items-center gap-1.5 select-none ${
+                            isModernTheme && activeTab === 'beranda'
+                                ? 'border-white/10 bg-[#141722]'
+                                : 'border-neutral-200 bg-white'
+                        }`}
+                    >
                         <div className="w-full flex items-center justify-around">
                             <button
                                 type="button"

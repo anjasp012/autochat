@@ -54,13 +54,17 @@ class Application extends Model
      *
      * @var array<int, string>
      */
-    public const THEMES = ['split', 'centered'];
+    public const THEMES = ['split', 'modern'];
 
     /**
      * Get the normalized theme model name.
      */
     protected function getThemeAttribute(?string $value): string
     {
+        if ($value === 'centered') {
+            return 'modern';
+        }
+
         return in_array($value, self::THEMES, true) ? $value : 'split';
     }
 
