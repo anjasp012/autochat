@@ -835,7 +835,7 @@ export default function ConversationsIndex({
                     <div className="space-y-4">
                         <div className="px-3 pt-2">
                             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                PERCAKAPAN
+                                KOTAK MASUK
                             </p>
                         </div>
 
