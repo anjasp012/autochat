@@ -802,12 +802,6 @@ export default function ConversationsIndex({
             count: counts.mine ?? 0,
         },
         {
-            key: 'bot',
-            label: 'Ditangani Bot',
-            icon: Bot,
-            count: counts.bot ?? 0,
-        },
-        {
             key: 'ended',
             label: 'Chat Selesai',
             icon: CheckCircle2,
