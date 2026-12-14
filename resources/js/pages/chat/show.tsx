@@ -26,6 +26,7 @@ import {
     X,
 } from 'lucide-react';
 import ChatMarkdown from '@/components/chat-markdown';
+import { getChatTheme } from '@/components/chat-themes';
 import { HelpCenterView } from '@/components/help-center-view';
 import InChatForm from '@/components/in-chat-form';
 import { InitialAvatar } from '@/components/initial-avatar';
@@ -241,8 +242,7 @@ export default function ChatShow({
     // Modal konfirmasi tutup percakapan
     const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
-    // Hover state untuk tombol dan chip
-    const [hoveredBtn, setHoveredBtn] = useState<number | null>(null);
+    // Hover state untuk chip
     const [hoveredChip, setHoveredChip] = useState<number | null>(null);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -811,8 +811,10 @@ export default function ChatShow({
     // Kondisi apakah sedang di halaman Beranda awal (belum mulai chat sama sekali)
     const isFirstTimeLanding =
         !isSessionExpired && activeTab === 'beranda' && !hasSubmittedForm && messages.length === 0;
-    const layoutModel = resolveChatLayoutModel(application.theme, cs);
-    const isModernTheme = layoutModel === 'modern';
+    const themeKey = resolveChatLayoutModel(application.theme, cs);
+    const activeTheme = getChatTheme(themeKey);
+    const ActiveThemeHome = activeTheme.Home;
+    const isModernTheme = activeTheme.isDarkBeranda;
 
     return (
         <div
@@ -1028,322 +1030,39 @@ export default function ChatShow({
                                 : 'bg-slate-50/70 p-4 sm:p-6 space-y-4'
                         }`}
                     >
-                        {/* TAB 1: BERANDA */}
+                        {/* TAB 1: BERANDA (MODULAR PER-THEME COMPONENT) */}
                         {activeTab === 'beranda' && (
-                            isModernTheme ? (
-                                /* MODEL 2: MODERN HERO HUB (DARK GLASS + FULL-BLEED HERO BANNER) */
-                                <div className="flex flex-col min-h-full bg-[#10121a] text-white">
-                                    {/* Edge-to-Edge Hero Banner + Floating Brand & CS Avatars */}
-                                    <div className="relative w-full overflow-hidden shrink-0">
-                                        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-4 pt-3.5">
-                                            <div className="inline-flex items-center gap-2 rounded-full bg-black/50 backdrop-blur-md border border-white/15 px-3 py-1.5 min-w-0 max-w-[60%]">
-                                                {customIconUrl ? (
-                                                    <img
-                                                        src={customIconUrl}
-                                                        alt="Logo"
-                                                        className="h-4 w-auto max-w-[64px] object-contain shrink-0"
-                                                    />
-                                                ) : (
-                                                    <Sparkles className="size-3.5 shrink-0" style={{ color: headerColor }} />
-                                                )}
-                                                <span className="text-[11px] font-extrabold tracking-wide uppercase truncate text-white">
-                                                    {headerTitle}
-                                                </span>
-                                            </div>
-
-                                            <div className="inline-flex items-center gap-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/15 px-2 py-1 shrink-0">
-                                                <div className="flex items-center -space-x-2">
-                                                    {activeProfiles.slice(0, 4).map((av, idx) => (
-                                                        <img
-                                                            key={av.id || idx}
-                                                            src={av.url}
-                                                            alt={av.name}
-                                                            className="size-6 rounded-full object-cover ring-1.5 ring-neutral-900 bg-neutral-800"
-                                                            onError={(e) => {
-                                                                (e.target as any).src = '/images/avatars/cs-1.png';
-                                                            }}
-                                                        />
-                                                    ))}
-                                                </div>
-                                                <span className="relative flex size-2 shrink-0" title="Online 24/7">
-                                                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                                                    <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        {isPhotoBanner ? (
-                                            <div className="relative w-full">
-                                                <img
-                                                    src={bannerImageUrl}
-                                                    alt={bannerTitle || 'Banner'}
-                                                    className="w-full max-h-56 object-cover block"
-                                                />
-                                                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#10121a] via-transparent to-black/45" />
-                                            </div>
-                                        ) : (
-                                            <div className="relative overflow-hidden bg-gradient-to-br from-neutral-950 via-[#181b28] to-neutral-900 px-5 pt-16 pb-10 text-center">
-                                                <div
-                                                    className="pointer-events-none absolute -top-10 right-4 size-36 rounded-full blur-3xl opacity-25"
-                                                    style={{ backgroundColor: headerColor }}
-                                                />
-                                                <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[10px] font-bold tracking-wide text-white mb-2.5">
-                                                    <Sparkles className="size-3" style={{ color: headerColor }} />
-                                                    <span>{bannerBadge}</span>
-                                                </div>
-                                                <h3
-                                                    className="text-2xl font-black tracking-wide uppercase"
-                                                    style={{ color: headerColor }}
-                                                >
-                                                    {bannerTitle}
-                                                </h3>
-                                                <p className="text-xs text-neutral-300 mt-1.5 line-clamp-2 max-w-sm mx-auto leading-relaxed">
-                                                    {bannerDesc}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* Overlapping Dark-Glass Content Sheet */}
-                                    <div className="relative z-10 -mt-4 flex-1 rounded-t-3xl bg-[#10121a] px-4 sm:px-6 pt-4 pb-5 space-y-3.5 border-t border-white/10">
-                                        {/* Assistant Row + Welcome Content Card */}
-                                        <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-4 space-y-3 backdrop-blur-xs">
-                                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
-                                                <div className="flex items-center gap-2.5 min-w-0">
-                                                    <div className="relative shrink-0">
-                                                        <img
-                                                            src={csAvatarUrl}
-                                                            alt={csAgentName}
-                                                            className="size-9 rounded-full object-cover ring-2 ring-white/20 bg-neutral-800"
-                                                            onError={(e) => {
-                                                                (e.target as any).src = '/images/avatars/cs-1.png';
-                                                            }}
-                                                        />
-                                                        <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-[#10121a]" />
-                                                    </div>
-                                                    <div className="min-w-0">
-                                                        <p className="text-xs font-bold tracking-wide text-white uppercase truncate">
-                                                            {headerTitle} ASSISTANT
-                                                        </p>
-                                                        <p className="text-[11px] text-neutral-400 truncate">
-                                                            {csAgentName} • Siap membantu 24/7
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <span
-                                                    className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
-                                                    style={{ backgroundColor: `${headerColor}22`, color: headerColor }}
-                                                >
-                                                    ONLINE
-                                                </span>
-                                            </div>
-
-                                            <div className="text-xs leading-relaxed text-neutral-200 [&_strong]:text-white [&_a]:font-semibold [&_a]:underline">
-                                                <ChatMarkdown content={defaultWelcomeMessage} />
-                                            </div>
-                                        </div>
-
-                                        {/* Quick Action Pills */}
-                                        {homeButtons.length > 0 && (
-                                            <div
-                                                className={`grid gap-2 ${homeButtons.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}
-                                            >
-                                                {homeButtons.map((item, idx) => {
-                                                    const isHovered = hoveredBtn === idx;
-                                                    const cardStyle = isHovered
-                                                        ? { borderColor: headerColor, backgroundColor: `${headerColor}1a` }
-                                                        : undefined;
-
-                                                    if (item.type === 'link') {
-                                                        return (
-                                                            <a
-                                                                key={idx}
-                                                                href={item.value || '#'}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                                onMouseEnter={() => setHoveredBtn(idx)}
-                                                                onMouseLeave={() => setHoveredBtn(null)}
-                                                                style={cardStyle}
-                                                                className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-3 text-left transition-all cursor-pointer"
-                                                            >
-                                                                <span className="text-xs font-semibold text-white truncate">
-                                                                    {item.title || `Tombol ${idx + 1}`}
-                                                                </span>
-                                                                <ExternalLink
-                                                                    className="size-3.5 text-neutral-400 shrink-0"
-                                                                    style={isHovered ? { color: headerColor } : {}}
-                                                                />
-                                                            </a>
-                                                        );
-                                                    }
-
-                                                    return (
-                                                        <button
-                                                            key={idx}
-                                                            type="button"
-                                                            onMouseEnter={() => setHoveredBtn(idx)}
-                                                            onMouseLeave={() => setHoveredBtn(null)}
-                                                            style={cardStyle}
-                                                            onClick={() => {
-                                                                if (isSessionExpired) {
-                                                                    handleStartNewChat();
-                                                                } else {
-                                                                    setActiveTab('pesan');
-                                                                    if (hasSubmittedForm) {
-                                                                        handleSendMessage(item.value);
-                                                                    }
-                                                                }
-                                                            }}
-                                                            className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-3 text-left transition-all cursor-pointer"
-                                                        >
-                                                            <span className="text-xs font-semibold text-white truncate">
-                                                                {item.title || `Tombol ${idx + 1}`}
-                                                            </span>
-                                                            <ArrowUpRight
-                                                                className="size-3.5 text-neutral-400 shrink-0"
-                                                                style={isHovered ? { color: headerColor } : {}}
-                                                            />
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        )}
-
-                                        {/* Tombol Bantuan ke Daftar Artikel */}
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setSelectedHelpArticleId(null);
-                                                setActiveTab('bantuan');
-                                            }}
-                                            className="w-full flex items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.05] hover:bg-white/[0.09] px-3.5 py-2.5 text-left text-xs text-neutral-300 transition-colors cursor-pointer"
-                                        >
-                                            <span className="flex items-center gap-2.5">
-                                                <Search className="size-4 text-neutral-400 shrink-0" />
-                                                <span>Cari bantuan</span>
-                                            </span>
-                                            <HelpCircle className="size-3.5 text-neutral-400 shrink-0" />
-                                        </button>
-                                    </div>
-                                </div>
-                            ) : (
-                            <div className="space-y-4">
-                                {/* Banner Beranda: Foto Penuh atau Kartu Teks Promosi */}
-                                {isPhotoBanner ? (
-                                    <div className="relative overflow-hidden rounded-2xl shadow-sm w-full">
-                                        <img
-                                            src={bannerImageUrl}
-                                            alt={bannerTitle || 'Banner'}
-                                            className="w-full h-auto rounded-2xl block"
-                                        />
-                                    </div>
-                                ) : (
-                                    <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-neutral-950 via-neutral-900 to-amber-950 p-6 text-white shadow-md border border-amber-500/40 text-center">
-                                        <div className="absolute -right-8 -top-8 size-28 rounded-full bg-amber-500/10 blur-xl pointer-events-none" />
-                                        <div className="absolute -left-8 -bottom-8 size-28 rounded-full bg-yellow-500/10 blur-xl pointer-events-none" />
-
-                                        <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-3 py-1 text-[10px] font-bold text-amber-300 border border-amber-500/30 mb-2">
-                                            <Sparkles className="size-3" /> {bannerBadge}
-                                        </div>
-
-                                        <h3 className="text-2xl font-black tracking-wider text-transparent bg-clip-text bg-linear-to-r from-amber-200 via-yellow-400 to-amber-200 drop-shadow-sm uppercase">
-                                            {bannerTitle}
-                                        </h3>
-
-                                        <p className="text-xs text-neutral-300 mt-2 line-clamp-3 leading-relaxed">
-                                            {bannerDesc}
-                                        </p>
-                                    </div>
-                                )}
-
-                                {/* Tombol Cepat Dinamis Beranda */}
-                                {homeButtons.length > 0 && (
-                                    <div className="rounded-2xl border border-neutral-200/80 bg-white p-3 shadow-2xs">
-                                        <div
-                                            className={`grid gap-2.5 ${homeButtons.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
-                                                }`}
-                                        >
-                                            {homeButtons.map((item, idx) => {
-                                                const isHovered = hoveredBtn === idx;
-                                                const hoverStyle = isHovered
-                                                    ? {
-                                                        borderColor: headerColor,
-                                                        backgroundColor: `${headerColor}1f`,
-                                                    }
-                                                    : {};
-
-                                                if (item.type === 'link') {
-                                                    return (
-                                                        <a
-                                                            key={idx}
-                                                            href={item.value || '#'}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            onMouseEnter={() => setHoveredBtn(idx)}
-                                                            onMouseLeave={() => setHoveredBtn(null)}
-                                                            style={hoverStyle}
-                                                            className="flex items-center justify-between rounded-xl border border-neutral-100 bg-slate-50/80 hover:bg-slate-100/70 p-3 text-left transition-all cursor-pointer group"
-                                                        >
-                                                            <span className="text-xs font-semibold text-neutral-800 truncate">
-                                                                {item.title || `Tombol ${idx + 1}`}
-                                                            </span>
-                                                            <ExternalLink
-                                                                className="size-3.5 text-neutral-400 transition-colors shrink-0"
-                                                                style={isHovered ? { color: headerColor } : {}}
-                                                            />
-                                                        </a>
-                                                    );
-                                                }
-
-                                                return (
-                                                    <button
-                                                        key={idx}
-                                                        type="button"
-                                                        onMouseEnter={() => setHoveredBtn(idx)}
-                                                        onMouseLeave={() => setHoveredBtn(null)}
-                                                        style={hoverStyle}
-                                                        onClick={() => {
-                                                            if (isSessionExpired) {
-                                                                handleStartNewChat();
-                                                            } else {
-                                                                setActiveTab('pesan');
-                                                                if (hasSubmittedForm) {
-                                                                    handleSendMessage(item.value);
-                                                                }
-                                                            }
-                                                        }}
-                                                        className="flex items-center justify-between rounded-xl border border-neutral-100 bg-slate-50/80 hover:bg-slate-100/70 p-3 text-left transition-all cursor-pointer group"
-                                                    >
-                                                        <span className="text-xs font-semibold text-neutral-800 truncate">
-                                                            {item.title || `Tombol ${idx + 1}`}
-                                                        </span>
-                                                        <ArrowUpRight
-                                                            className="size-3.5 text-neutral-400 transition-colors shrink-0"
-                                                            style={isHovered ? { color: headerColor } : {}}
-                                                        />
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Tombol Bantuan di Beranda -> Membuka Daftar Artikel Bantuan */}
-                                <div className="rounded-2xl border border-neutral-200/80 bg-white p-2.5 shadow-2xs">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setSelectedHelpArticleId(null);
-                                            setActiveTab('bantuan');
-                                        }}
-                                        className="w-full flex items-center gap-2.5 rounded-xl bg-slate-50/90 hover:bg-slate-100 px-3.5 py-2.5 text-left text-xs text-neutral-500 transition-colors cursor-pointer"
-                                    >
-                                        <Search className="size-4 text-neutral-500 shrink-0" />
-                                        <span>Cari bantuan</span>
-                                    </button>
-                                </div>
-                            </div>
-                            )
+                            <ActiveThemeHome
+                                headerTitle={headerTitle}
+                                headerColor={headerColor}
+                                headerTextColor={headerTextColor}
+                                customIconUrl={customIconUrl}
+                                splashTitle={splashTitle}
+                                splashDescription={splashDescription}
+                                bannerBadge={bannerBadge}
+                                bannerTitle={bannerTitle}
+                                bannerDesc={bannerDesc}
+                                bannerImageUrl={bannerImageUrl}
+                                isPhotoBanner={isPhotoBanner}
+                                defaultWelcomeMessage={defaultWelcomeMessage}
+                                activeProfiles={activeProfiles}
+                                csAgentName={csAgentName}
+                                csAvatarUrl={csAvatarUrl}
+                                homeButtons={homeButtons}
+                                isSessionExpired={isSessionExpired}
+                                hasSubmittedForm={hasSubmittedForm}
+                                onOpenChat={(initialMessage) => {
+                                    setActiveTab('pesan');
+                                    if (initialMessage) {
+                                        handleSendMessage(initialMessage);
+                                    }
+                                }}
+                                onStartNewChat={handleStartNewChat}
+                                onOpenHelp={() => {
+                                    setSelectedHelpArticleId(null);
+                                    setActiveTab('bantuan');
+                                }}
+                            />
                         )}
 
                         {/* TAB 2: PESAN (MESSAGES) */}

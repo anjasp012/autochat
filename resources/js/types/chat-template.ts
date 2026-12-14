@@ -1,4 +1,4 @@
-export type ChatLayoutModel = 'split' | 'modern';
+export type ChatLayoutModel = 'theme1' | 'theme2';
 
 export const CHAT_LAYOUT_MODELS: ReadonlyArray<{
     id: ChatLayoutModel;
@@ -6,13 +6,13 @@ export const CHAT_LAYOUT_MODELS: ReadonlyArray<{
     description: string;
 }> = [
     {
-        id: 'split',
-        label: 'Model 1: Klasik',
+        id: 'theme1',
+        label: 'Theme 1: Klasik',
         description: 'Header solid terang & kartu putih bersih',
     },
     {
-        id: 'modern',
-        label: 'Model 2: Modern Hero',
+        id: 'theme2',
+        label: 'Theme 2: Modern Hero',
         description: 'Hero banner penuh di atas & panel dark glass',
     },
 ];
@@ -22,11 +22,11 @@ export function resolveChatLayoutModel(
     chatSettings?: Record<string, any> | null
 ): ChatLayoutModel {
     if (typeof themeOrSettings === 'string') {
-        if (themeOrSettings === 'modern' || themeOrSettings === 'centered') {
-            return 'modern';
+        if (themeOrSettings === 'theme2' || themeOrSettings === 'modern' || themeOrSettings === 'centered') {
+            return 'theme2';
         }
-        if (themeOrSettings === 'split') {
-            return 'split';
+        if (themeOrSettings === 'theme1' || themeOrSettings === 'split') {
+            return 'theme1';
         }
     }
 
@@ -35,9 +35,10 @@ export function resolveChatLayoutModel(
             ? themeOrSettings
             : chatSettings;
 
-    return fallbackSettings?.layout_model === 'modern' || fallbackSettings?.layout_model === 'centered'
-        ? 'modern'
-        : 'split';
+    const fallback = fallbackSettings?.layout_model;
+    return fallback === 'theme2' || fallback === 'modern' || fallback === 'centered'
+        ? 'theme2'
+        : 'theme1';
 }
 
 export interface ChatTemplate {

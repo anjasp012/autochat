@@ -162,7 +162,7 @@ class ApplicationController extends Controller
             ? ($validated['theme'] ?? ($validated['chat_settings']['layout_model'] ?? $application->theme))
             : $application->theme;
 
-        $validated['theme'] = in_array($resolvedTheme, Application::THEMES, true) ? $resolvedTheme : 'split';
+        $validated['theme'] = in_array($resolvedTheme, Application::THEMES, true) ? $resolvedTheme : 'theme1';
 
         if (isset($validated['chat_settings']) && is_array($validated['chat_settings'])) {
             $validated['chat_settings']['layout_model'] = $validated['theme'];

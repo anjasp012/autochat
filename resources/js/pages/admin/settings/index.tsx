@@ -50,6 +50,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import ChatMarkdown from '@/components/chat-markdown';
+import { getChatTheme } from '@/components/chat-themes';
 import { getChatScrollbarStyle } from '@/lib/scrollbar-theme';
 import type { ApplicationDetail } from '@/types/application';
 import {
@@ -754,8 +755,10 @@ export default function AdminSettings({ application, canManageTheme }: Props) {
     const currentAvatars = data.chat_settings.selected_avatars || initialAvatars;
     const currentQuickButtons = data.chat_settings.quick_buttons || initialQuickButtons;
     const activeLayoutModel = resolveChatLayoutModel(data.theme, data.chat_settings);
+    const activeThemeDefinition = getChatTheme(activeLayoutModel);
+    const ActiveThemePreview = activeThemeDefinition.Preview;
 
-    const handleSelectTheme = (nextTheme: 'split' | 'modern') => {
+    const handleSelectTheme = (nextTheme: 'theme1' | 'theme2') => {
         if (!canChangeTheme) return;
 
         setData((prev) => ({
@@ -770,169 +773,6 @@ export default function AdminSettings({ application, canManageTheme }: Props) {
     const isImageBannerActive =
         (data.chat_settings.banner_type === 'image' || (!data.chat_settings.banner_type && Boolean(data.chat_settings.banner_image_url))) &&
         Boolean(data.chat_settings.banner_image_url);
-
-    const previewWidgetContent = (
-        <>
-            {/* HEADER ATAS */}
-            <div
-                className="px-3 py-2.5 shrink-0 border-b border-black/10 transition-colors"
-                style={{
-                    backgroundColor: data.chat_settings.header_color,
-                    color: data.chat_settings.header_text_color || '#0a0a0a',
-                }}
-            >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                        <div className="flex items-center shrink-0">
-                            {data.chat_settings.custom_icon_url ? (
-                                <img
-                                    src={data.chat_settings.custom_icon_url}
-                                    alt="Icon"
-                                    className="h-5 w-auto max-w-[80px] object-contain"
-                                />
-                            ) : (
-                                <Sparkles className="size-3" />
-                            )}
-                        </div>
-                        <span
-                            className="font-extrabold text-[11px] truncate uppercase"
-                            style={{ color: data.chat_settings.header_text_color || '#0a0a0a' }}
-                        >
-                            {data.chat_settings.header_title}
-                        </span>
-                    </div>
-
-                    {/* FOTO AVATAR CS YANG TERPILIH (RAPI BERJEJER) */}
-                    <div className="flex items-center -space-x-1.5 overflow-visible pl-0.5 shrink-0">
-                        {currentAvatars.map((url, idx) => (
-                            <div
-                                key={idx}
-                                className="relative size-6 rounded-full ring-1.5 ring-white shadow-2xs overflow-hidden shrink-0 bg-neutral-200"
-                                style={{ zIndex: 10 - idx }}
-                            >
-                                <img
-                                    src={url}
-                                    alt={`CS ${idx + 1}`}
-                                    className="size-full object-cover"
-                                />
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                <div className="mt-1.5">
-                    <p
-                        className="text-[8px] font-medium line-clamp-1 opacity-80"
-                        style={{ color: data.chat_settings.header_text_color || '#0a0a0a' }}
-                    >
-                        {data.chat_settings.splash_title}
-                    </p>
-                    <p
-                        className="text-[9px] font-bold line-clamp-1"
-                        style={{ color: data.chat_settings.header_text_color || '#0a0a0a' }}
-                    >
-                        {data.chat_settings.splash_description}
-                    </p>
-                </div>
-            </div>
-
-            {/* BODY BERANDA DENGAN BANNER & TOMBOL DINAMIS */}
-            <div
-                className="flex-1 overflow-y-auto p-2.5 space-y-2.5 bg-slate-50/70 chat-mini-scrollbar"
-                style={getChatScrollbarStyle(
-                    data.chat_settings.header_color,
-                    data.chat_settings.bg_color,
-                    data.chat_settings.header_text_color || '#0a0a0a'
-                )}
-            >
-                {/* BANNER PROMOSI (FOTO PENUH ATAU KARTU TEKS) */}
-                {isImageBannerActive ? (
-                    <div className="relative overflow-hidden rounded-xl shadow-2xs w-full">
-                        <img
-                            src={data.chat_settings.banner_image_url}
-                            alt="Banner Preview"
-                            className="w-full h-auto rounded-xl block"
-                        />
-                    </div>
-                ) : (
-                    <div className="relative overflow-hidden rounded-xl bg-linear-to-br from-neutral-950 via-neutral-900 to-amber-950 p-2.5 text-white shadow-2xs border border-amber-500/30 text-center">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[8px] font-bold text-amber-300 border border-amber-500/30">
-                            <Sparkles className="size-2" />
-                            {data.chat_settings.banner_badge}
-                        </span>
-                        <h5 className="text-xs font-black tracking-wide text-transparent bg-clip-text bg-linear-to-r from-amber-200 via-yellow-400 to-amber-200 mt-1 uppercase">
-                            {data.chat_settings.banner_title}
-                        </h5>
-                        <p className="text-[8px] text-neutral-300 line-clamp-2 mt-0.5">
-                            {data.chat_settings.banner_description}
-                        </p>
-                    </div>
-                )}
-
-                {/* TOMBOL CEPAT DINAMIS (PREVIEW BERANDA) */}
-                {currentQuickButtons.filter((btn: any) => btn.show_on_home !== false).length > 0 && (
-                    <div
-                        className={`grid gap-1.5 ${currentQuickButtons.filter((btn: any) => btn.show_on_home !== false).length === 1
-                            ? 'grid-cols-1'
-                            : 'grid-cols-2'
-                            }`}
-                    >
-                        {currentQuickButtons
-                            .filter((btn: any) => btn.show_on_home !== false)
-                            .map((btn: any, idx: number) => (
-                                <div
-                                    key={idx}
-                                    className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white p-2 text-left shadow-2xs"
-                                >
-                                    <span className="text-[9px] font-bold text-neutral-800 truncate">
-                                        {btn.title || `Tombol ${idx + 1}`}
-                                    </span>
-                                    {btn.type === 'link' ? (
-                                        <Globe className="size-2.5 text-emerald-600 shrink-0" />
-                                    ) : (
-                                        <ArrowUpRight className="size-2.5 text-neutral-400 shrink-0" />
-                                    )}
-                                </div>
-                            ))}
-                    </div>
-                )}
-
-                {/* TOMBOL BANTUAN CARI ARTIKEL */}
-                <div className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 flex items-center gap-1.5 text-[9px] text-neutral-400">
-                    <Search className="size-2.5 shrink-0" />
-                    <span>Cari bantuan</span>
-                </div>
-
-                {/* TOMBOL KIRIM PESAN */}
-                <div
-                    className="w-full flex items-center justify-center gap-1.5 rounded-lg font-bold py-1.5 text-[10px] shadow-2xs"
-                    style={{
-                        backgroundColor: data.chat_settings.header_color,
-                        color: data.chat_settings.header_text_color || '#0a0a0a',
-                    }}
-                >
-                    <span>Kirim Pesan</span>
-                    <ArrowRight className="size-3" />
-                </div>
-            </div>
-
-            {/* BOTTOM NAV TABS */}
-            <div className="border-t border-neutral-200 bg-white px-3 py-1 shrink-0 flex items-center justify-around text-[8px] text-neutral-500 font-medium">
-                <div className="flex flex-col items-center text-amber-600 font-bold">
-                    <HomeIcon className="size-3" />
-                    <span>Beranda</span>
-                </div>
-                <div className="flex flex-col items-center">
-                    <MessageSquare className="size-3" />
-                    <span>Pesan</span>
-                </div>
-                <div className="flex flex-col items-center">
-                    <HelpCircle className="size-3" />
-                    <span>Bantuan</span>
-                </div>
-            </div>
-        </>
-    );
 
     const automateCard = (
         <Card className="border border-border shadow-xs">
@@ -2343,7 +2183,7 @@ export default function AdminSettings({ application, canManageTheme }: Props) {
                                                         className="size-8 shrink-0 rounded-md border border-border/80 overflow-hidden flex p-0.5 gap-0.5"
                                                         style={{ backgroundColor: data.chat_settings.bg_color }}
                                                     >
-                                                        {modelOption.id === 'split' ? (
+                                                        {modelOption.id === 'theme1' ? (
                                                             <>
                                                                 <div className="w-1/2 h-full rounded-[2px] border border-dashed border-black/15" />
                                                                 <div className="w-1/2 h-full rounded-[2px] bg-white border border-black/15" />
@@ -2428,158 +2268,25 @@ export default function AdminSettings({ application, canManageTheme }: Props) {
                                         </div>
                                     </div>
 
-                                    {/* KANAN 50%: MODEL 1 (KLASIK) vs MODEL 2 (MODERN HERO) */}
-                                    {activeLayoutModel === 'split' ? (
-                                        <div className="w-1/2 bg-white flex flex-col h-full overflow-hidden shadow-md">
-                                            {previewWidgetContent}
-                                        </div>
-                                    ) : (
-                                        <div className="w-1/2 bg-[#10121a] text-white flex flex-col h-full overflow-hidden shadow-md">
-                                            <div
-                                                className="flex-1 overflow-y-auto chat-mini-scrollbar"
-                                                style={getChatScrollbarStyle(
-                                                    data.chat_settings.header_color,
-                                                    data.chat_settings.bg_color,
-                                                    data.chat_settings.header_text_color || '#0a0a0a'
-                                                )}
-                                            >
-                                                {/* Edge-to-Edge Hero Banner */}
-                                                <div className="relative w-full overflow-hidden">
-                                                    <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-1 px-2 pt-2">
-                                                        <div className="inline-flex items-center gap-1 rounded-full bg-black/55 backdrop-blur-xs border border-white/15 px-2 py-0.5 max-w-[55%]">
-                                                            {data.chat_settings.custom_icon_url ? (
-                                                                <img
-                                                                    src={data.chat_settings.custom_icon_url}
-                                                                    alt="Logo"
-                                                                    className="h-3 w-auto object-contain shrink-0"
-                                                                />
-                                                            ) : (
-                                                                <Sparkles className="size-2.5 shrink-0" style={{ color: data.chat_settings.header_color }} />
-                                                            )}
-                                                            <span className="text-[8px] font-extrabold uppercase truncate text-white">
-                                                                {data.chat_settings.header_title}
-                                                            </span>
-                                                        </div>
-                                                        <div className="inline-flex items-center gap-1 rounded-full bg-black/55 backdrop-blur-xs border border-white/15 px-1.5 py-0.5">
-                                                            <div className="flex items-center -space-x-1">
-                                                                {currentAvatars.slice(0, 4).map((url, idx) => (
-                                                                    <img
-                                                                        key={idx}
-                                                                        src={url}
-                                                                        alt={`CS ${idx + 1}`}
-                                                                        className="size-3.5 rounded-full object-cover ring-1 ring-neutral-900"
-                                                                    />
-                                                                ))}
-                                                            </div>
-                                                            <span className="size-1.5 rounded-full bg-emerald-400" />
-                                                        </div>
-                                                    </div>
-
-                                                    {isImageBannerActive ? (
-                                                        <div className="relative">
-                                                            <img
-                                                                src={data.chat_settings.banner_image_url}
-                                                                alt="Hero Preview"
-                                                                className="w-full max-h-28 object-cover block"
-                                                            />
-                                                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#10121a] via-transparent to-black/35" />
-                                                        </div>
-                                                    ) : (
-                                                        <div className="bg-gradient-to-br from-neutral-950 via-[#181b28] to-neutral-900 px-3 pt-9 pb-5 text-center">
-                                                            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[7px] font-bold text-white">
-                                                                {data.chat_settings.banner_badge}
-                                                            </span>
-                                                            <h5
-                                                                className="text-xs font-black uppercase mt-1"
-                                                                style={{ color: data.chat_settings.header_color }}
-                                                            >
-                                                                {data.chat_settings.banner_title}
-                                                            </h5>
-                                                            <p className="text-[8px] text-neutral-300 line-clamp-1 mt-0.5">
-                                                                {data.chat_settings.banner_description}
-                                                            </p>
-                                                        </div>
-                                                    )}
-                                                </div>
-
-                                                {/* Dark-Glass Assistant & Actions Sheet */}
-                                                <div className="relative z-10 -mt-2 rounded-t-2xl bg-[#10121a] px-2.5 pt-2.5 pb-3 space-y-2 border-t border-white/10">
-                                                    <div className="rounded-xl border border-white/10 bg-white/[0.05] p-2.5 space-y-1.5">
-                                                        <div className="flex items-center justify-between gap-1.5 border-b border-white/10 pb-1.5">
-                                                            <div className="flex items-center gap-1.5 min-w-0">
-                                                                <img
-                                                                    src={currentCsProfiles[0]?.url || currentAvatars[0]}
-                                                                    alt="Assistant"
-                                                                    className="size-5 rounded-full object-cover ring-1 ring-white/20 shrink-0"
-                                                                />
-                                                                <span className="text-[9px] font-bold text-white uppercase truncate">
-                                                                    {data.chat_settings.header_title} ASSISTANT
-                                                                </span>
-                                                            </div>
-                                                            <span
-                                                                className="rounded-full px-1.5 py-0.5 text-[7px] font-bold"
-                                                                style={{
-                                                                    backgroundColor: `${data.chat_settings.header_color}24`,
-                                                                    color: data.chat_settings.header_color,
-                                                                }}
-                                                            >
-                                                                ONLINE
-                                                            </span>
-                                                        </div>
-                                                        <p className="text-[8px] text-neutral-300 line-clamp-3 whitespace-pre-line leading-relaxed">
-                                                            {data.chat_settings.welcome_opening}
-                                                        </p>
-                                                    </div>
-
-                                                    {currentQuickButtons.filter((btn: any) => btn.show_on_home !== false).length > 0 && (
-                                                        <div
-                                                            className={`grid gap-1.5 ${
-                                                                currentQuickButtons.filter((btn: any) => btn.show_on_home !== false).length === 1
-                                                                    ? 'grid-cols-1'
-                                                                    : 'grid-cols-2'
-                                                            }`}
-                                                        >
-                                                            {currentQuickButtons
-                                                                .filter((btn: any) => btn.show_on_home !== false)
-                                                                .map((btn: any, idx: number) => (
-                                                                    <div
-                                                                        key={idx}
-                                                                        className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.06] px-2 py-1.5"
-                                                                    >
-                                                                        <span className="text-[8px] font-semibold text-white truncate">
-                                                                            {btn.title || `Tombol ${idx + 1}`}
-                                                                        </span>
-                                                                        <ArrowUpRight className="size-2.5 text-neutral-400 shrink-0" />
-                                                                    </div>
-                                                                ))}
-                                                        </div>
-                                                    )}
-
-                                                    <div className="rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1.5 flex items-center justify-between text-[8px] text-neutral-300">
-                                                        <span className="flex items-center gap-1">
-                                                            <Search className="size-2.5 text-neutral-400" />
-                                                            <span>Cari bantuan</span>
-                                                        </span>
-                                                        <HelpCircle className="size-2.5 text-neutral-400" />
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            {/* CTA Footer */}
-                                            <div className="border-t border-white/10 bg-[#10121a] px-2.5 py-2 shrink-0">
-                                                <div
-                                                    className="w-full flex items-center justify-center gap-1 rounded-lg font-bold py-1.5 text-[9px] shadow-xs"
-                                                    style={{
-                                                        backgroundColor: data.chat_settings.header_color,
-                                                        color: data.chat_settings.header_text_color || '#0a0a0a',
-                                                    }}
-                                                >
-                                                    <span>Mulai Obrolan</span>
-                                                    <ArrowRight className="size-2.5" />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
+                                    {/* KANAN 50%: RENDER DARI MODULAR THEME FILE (theme1.tsx / theme2.tsx) */}
+                                    <ActiveThemePreview
+                                        headerTitle={data.chat_settings.header_title}
+                                        headerColor={data.chat_settings.header_color}
+                                        headerTextColor={data.chat_settings.header_text_color || '#0a0a0a'}
+                                        bgColor={data.chat_settings.bg_color}
+                                        customIconUrl={data.chat_settings.custom_icon_url}
+                                        splashTitle={data.chat_settings.splash_title}
+                                        splashDescription={data.chat_settings.splash_description}
+                                        bannerBadge={data.chat_settings.banner_badge}
+                                        bannerTitle={data.chat_settings.banner_title}
+                                        bannerDescription={data.chat_settings.banner_description}
+                                        bannerImageUrl={data.chat_settings.banner_image_url}
+                                        isImageBannerActive={isImageBannerActive}
+                                        welcomeOpening={data.chat_settings.welcome_opening}
+                                        currentAvatars={currentAvatars}
+                                        primaryCsAvatarUrl={currentCsProfiles[0]?.url || currentAvatars[0]}
+                                        homeQuickButtons={currentQuickButtons.filter((btn: any) => btn.show_on_home !== false)}
+                                    />
                                 </div>
                             </div>
 

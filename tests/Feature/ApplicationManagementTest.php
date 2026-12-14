@@ -848,14 +848,14 @@ test('only super_admin can switch per-application theme in database while regula
         'app_id' => 'theme-app-1',
         'name' => 'Theme App 1',
         'system_prompt' => 'Prompt theme 1.',
-        'theme' => 'split',
+        'theme' => 'theme1',
         'is_active' => true,
     ]);
     $app2 = Application::factory()->create([
         'app_id' => 'theme-app-2',
         'name' => 'Theme App 2',
         'system_prompt' => 'Prompt theme 2.',
-        'theme' => 'split',
+        'theme' => 'theme1',
         'is_active' => true,
     ]);
     $this->admin->update(['assigned_application_ids' => [$app1->id, $app2->id]]);
@@ -867,7 +867,7 @@ test('only super_admin can switch per-application theme in database while regula
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('canManageTheme', false)
-            ->where('application.theme', 'split')
+            ->where('application.theme', 'theme1')
         );
 
     $this->actingAs($this->admin)
@@ -876,7 +876,7 @@ test('only super_admin can switch per-application theme in database while regula
             'name' => 'Theme App 2',
             'app_id' => 'theme-app-2',
             'system_prompt' => 'Prompt theme 2.',
-            'theme' => 'modern',
+            'theme' => 'theme2',
             'is_active' => true,
         ])
         ->assertForbidden();
@@ -889,7 +889,7 @@ test('only super_admin can switch per-application theme in database while regula
             'system_prompt' => 'Prompt theme 2.',
             'is_active' => true,
             'chat_settings' => [
-                'layout_model' => 'modern',
+                'layout_model' => 'theme2',
             ],
         ])
         ->assertForbidden();
@@ -901,12 +901,12 @@ test('only super_admin can switch per-application theme in database while regula
             'name' => 'Theme App 2 Updated',
             'app_id' => 'theme-app-2',
             'system_prompt' => 'Prompt theme 2.',
-            'theme' => 'split',
+            'theme' => 'theme1',
             'is_active' => true,
         ])
         ->assertRedirect('/setting');
 
-    expect($app2->fresh()->theme)->toBe('split');
+    expect($app2->fresh()->theme)->toBe('theme1');
 
     // Invalid theme fails validation for super_admin
     $this->actingAs($this->superAdmin)
@@ -920,14 +920,14 @@ test('only super_admin can switch per-application theme in database while regula
         ])
         ->assertSessionHasErrors('theme');
 
-    // Super admin sees canManageTheme = true and switches App 2 to 'modern' while App 1 stays 'split'
+    // Super admin sees canManageTheme = true and switches App 2 to 'theme2' while App 1 stays 'theme1'
     $this->actingAs($this->superAdmin)
         ->withSession(['current_app_id' => $app2->app_id])
         ->get('/setting')
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('canManageTheme', true)
-            ->where('application.theme', 'split')
+            ->where('application.theme', 'theme1')
         );
 
     $this->actingAs($this->superAdmin)
@@ -936,7 +936,7 @@ test('only super_admin can switch per-application theme in database while regula
             'name' => 'Theme App 2 Updated',
             'app_id' => 'theme-app-2',
             'system_prompt' => 'Prompt theme 2.',
-            'theme' => 'modern',
+            'theme' => 'theme2',
             'is_active' => true,
             'chat_settings' => [
                 'bg_color' => '#EEF2FF',
@@ -944,22 +944,22 @@ test('only super_admin can switch per-application theme in database while regula
         ])
         ->assertRedirect('/setting');
 
-    expect($app1->fresh()->theme)->toBe('split');
-    expect($app2->fresh()->theme)->toBe('modern');
+    expect($app1->fresh()->theme)->toBe('theme1');
+    expect($app2->fresh()->theme)->toBe('theme2');
 
     // Each app renders its own theme on public chat
     $this->get("/chat/{$app1->app_id}")
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('chat/show')
-            ->where('application.theme', 'split')
+            ->where('application.theme', 'theme1')
         );
 
     $this->get("/chat/{$app2->app_id}")
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('chat/show')
-            ->where('application.theme', 'modern')
+            ->where('application.theme', 'theme2')
         );
 
     // Duplicating App 2 preserves its database theme
@@ -971,5 +971,5 @@ test('only super_admin can switch per-application theme in database while regula
         ->assertRedirect('/setting');
 
     $cloned = Application::where('app_id', 'theme-app-2-clone')->firstOrFail();
-    expect($cloned->theme)->toBe('modern');
+    expect($cloned->theme)->toBe('theme2');
 });

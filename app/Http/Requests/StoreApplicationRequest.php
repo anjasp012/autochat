@@ -54,7 +54,7 @@ class StoreApplicationRequest extends FormRequest
             'app_id' => Str::slug((string) $appId),
             'app_id' => Str::slug((string) $appId),
             'model' => $this->input('model') ?: (SystemSetting::get('ai_model') ?: config('ai.model', 'openai/gpt-oss-120b')),
-            'theme' => $this->input('theme') ?: 'split',
+            'theme' => $this->input('theme') ?: 'theme1',
             'temperature' => (float) ($this->input('temperature') ?? 0.70),
             'max_tokens' => (int) ($this->input('max_tokens') ?? 2048),
             'is_active' => $this->boolean('is_active', true),
