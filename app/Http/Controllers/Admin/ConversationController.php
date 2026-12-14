@@ -76,6 +76,7 @@ class ConversationController extends Controller
             ->when($currentApp, fn ($query, $app) => $query->where('application_id', $app->id), fn ($query) => $query->whereRaw('1 = 0'));
 
         $counts = [
+            'inbox' => (clone $baseQuery)->whereNull('ended_reason')->count(),
             'all' => (clone $baseQuery)->count(),
             'waiting' => (clone $baseQuery)->whereNull('ended_reason')->where('is_waiting_admin', true)->count(),
             'mine' => (clone $baseQuery)->where('is_taken_over', true)->where('taken_over_by', $request->user()?->id)->count(),
@@ -100,6 +101,7 @@ class ConversationController extends Controller
                         ->orWhereHas('messages', fn ($mq) => $mq->where('content', 'like', "%{$search}%"));
                 });
             })
+            ->when($status === 'inbox', fn ($q) => $q->whereNull('ended_reason'))
             ->when($status === 'waiting', fn ($q) => $q->whereNull('ended_reason')->where('is_waiting_admin', true))
             ->when($status === 'mine', fn ($q) => $q->where('is_taken_over', true)->where('taken_over_by', $request->user()?->id))
             ->when($status === 'bot' || $status === 'ai', fn ($q) => $q->whereNull('ended_reason')->where('is_taken_over', false))

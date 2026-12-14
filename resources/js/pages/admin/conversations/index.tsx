@@ -784,9 +784,15 @@ export default function ConversationsIndex({
 
     const categories = [
         {
+            key: 'inbox',
+            label: 'Kotak Masuk',
+            icon: Inbox,
+            count: counts.inbox ?? 0,
+        },
+        {
             key: 'all',
             label: 'Semua',
-            icon: Inbox,
+            icon: MessageSquare,
             count: counts.all ?? 0,
         },
         {
@@ -835,7 +841,7 @@ export default function ConversationsIndex({
                     <div className="space-y-4">
                         <div className="px-3 pt-2">
                             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                KOTAK MASUK
+                                PERCAKAPAN
                             </p>
                         </div>
 
