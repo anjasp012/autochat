@@ -7,16 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import AppLayout from '@/layouts/app-layout';
-import SettingsLayout from '@/layouts/settings/layout';
-import type { BreadcrumbItem } from '@/types';
-
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'API Key Groq',
-        href: '/settings/ai',
-    },
-];
 
 interface AiSettingsProps {
     hasCustomKey: boolean;
@@ -56,11 +46,12 @@ export default function AiSettings({
     };
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <>
             <Head title="API Key Groq" />
 
-            <SettingsLayout>
-                <div className="space-y-6 max-w-2xl">
+            <h1 className="sr-only">API Key Groq</h1>
+
+            <div className="space-y-6 max-w-2xl">
                     <Heading
                         variant="small"
                         title="API Key Groq"
@@ -151,9 +142,8 @@ export default function AiSettings({
                                 </Button>
                             )}
                         </div>
-                    </form>
-                </div>
-            </SettingsLayout>
-        </AppLayout>
+                </form>
+            </div>
+        </>
     );
 }
