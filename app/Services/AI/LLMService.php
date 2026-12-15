@@ -2,6 +2,7 @@
 
 namespace App\Services\AI;
 
+use App\Models\SystemSetting;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -40,7 +41,7 @@ class LLMService
 
         $this->baseUrl = $url;
 
-        $this->apiKey = $apiKey ?? config('ai.api_key');
+        $this->apiKey = $apiKey ?? (SystemSetting::get('llm_api_key') ?: config('ai.api_key'));
 
         $this->defaultModel = $defaultModel ?? config('ai.model', 'qwen/qwen3.8-27b');
 

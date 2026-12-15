@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
-import { Users } from 'lucide-react';
+import { KeyRound, Users } from 'lucide-react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -16,6 +16,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const { auth } = usePage().props as Record<string, any>;
     const user = auth?.user;
     const isSuperAdmin = user?.role === 'admin' || user?.role === 'super_admin' || (user?.is_admin && !user?.role);
+    const isStrictSuperAdmin = user?.role === 'super_admin';
 
     const sidebarNavItems: NavItem[] = [
         {
@@ -39,6 +40,15 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                       title: 'Kelola Pengguna',
                       href: '/settings/users',
                       icon: Users,
+                  },
+              ]
+            : []),
+        ...(isStrictSuperAdmin
+            ? [
+                  {
+                      title: 'API Key Groq',
+                      href: '/settings/ai',
+                      icon: KeyRound,
                   },
               ]
             : []),

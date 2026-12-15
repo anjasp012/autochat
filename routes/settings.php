@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\AiSettingController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\UserController;
@@ -15,6 +16,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('settings/users', [UserController::class, 'store'])->name('users.store');
     Route::put('settings/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::delete('settings/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+
+    Route::get('settings/ai', [AiSettingController::class, 'edit'])->name('ai-settings.edit');
+    Route::put('settings/ai', [AiSettingController::class, 'update'])->name('ai-settings.update');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
