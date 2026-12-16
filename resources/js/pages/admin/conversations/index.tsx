@@ -735,36 +735,67 @@ export default function ConversationsIndex({
         setLocalMessages((prev) => [...prev, optimisticMsg]);
         scrollToBottom(true);
 
-        post(`/conversations/${activeConversation.uuid}/reply`, {
-            preserveScroll: true,
-            forceFormData: true,
-            onSuccess: () => {
-                reset();
-                if (filePreviewUrl) {
-                    URL.revokeObjectURL(filePreviewUrl);
-                    setFilePreviewUrl(null);
-                }
-                setLocalMessages((prev) =>
-                    prev.map((m) => (m.id === tempId ? { ...m, status: 'sent' } : m))
-                );
+        const formData = new FormData();
+        formData.append('message', preparedMessage);
+        if (data.attachment) {
+            formData.append('attachment', data.attachment);
+        }
+
+        setData('message', '');
+        setData('attachment', null);
+        if (filePreviewUrl) {
+            URL.revokeObjectURL(filePreviewUrl);
+            setFilePreviewUrl(null);
+        }
+        focusReplyInput();
+
+        const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '';
+
+        fetch(`/conversations/${activeConversation.uuid}/reply`, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
             },
-            onError: (errors) => {
-                const errMsg = errors?.attachment || errors?.message || 'Gagal mengirim lampiran.';
+            body: formData,
+        })
+            .then(async (res) => {
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    const errMsg =
+                        payload?.error ||
+                        payload?.errors?.attachment?.[0] ||
+                        payload?.errors?.message?.[0] ||
+                        'Gagal mengirim pesan.';
+                    throw new Error(errMsg);
+                }
+                const saved = payload?.message;
                 setLocalMessages((prev) =>
                     prev.map((m) =>
                         m.id === tempId
-                            ? { ...m, status: 'failed', error: String(errMsg) }
+                            ? {
+                                  ...m,
+                                  id: saved?.id ?? m.id,
+                                  content: saved?.content ?? m.content,
+                                  media_url: saved?.media_url ?? m.media_url,
+                                  media_type: saved?.media_type ?? m.media_type,
+                                  created_at: saved?.created_at ?? m.created_at,
+                                  status: 'sent',
+                              }
                             : m
                     )
                 );
-            },
-            onFinish: () => {
-                focusReplyInput();
-            },
-        });
-        setData('message', '');
-        setData('attachment', null);
-        focusReplyInput();
+            })
+            .catch((err: Error) => {
+                setLocalMessages((prev) =>
+                    prev.map((m) =>
+                        m.id === tempId
+                            ? { ...m, status: 'failed', error: err.message || 'Gagal mengirim lampiran.' }
+                            : m
+                    )
+                );
+            });
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
