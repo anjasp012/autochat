@@ -1280,7 +1280,25 @@ export default function ConversationsIndex({
                             {/* Chat Messages Stream */}
                             <div
                                 ref={messagesContainerRef}
-                                className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3.5 bg-sidebar/5"
+                                onDragOver={(e) => {
+                                    if (!canReply || processing) return;
+                                    e.preventDefault();
+                                    setIsDraggingFile(true);
+                                }}
+                                onDragLeave={(e) => {
+                                    e.preventDefault();
+                                    setIsDraggingFile(false);
+                                }}
+                                onDrop={(e) => {
+                                    e.preventDefault();
+                                    setIsDraggingFile(false);
+                                    if (!canReply || processing) return;
+                                    const file = e.dataTransfer?.files?.[0];
+                                    if (file) {
+                                        handleAttachFile(file);
+                                    }
+                                }}
+                                className={`flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3.5 bg-sidebar/5 transition-colors ${isDraggingFile ? 'ring-2 ring-inset ring-primary/50 bg-primary/5' : ''}`}
                             >
                                 {localMessages.length === 0 ? (
                                     <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground py-16">

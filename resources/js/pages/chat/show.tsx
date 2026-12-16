@@ -1050,11 +1050,29 @@ export default function ChatShow({
                     />
                 ) : (
                     <div
-                        className={`flex-1 overflow-y-auto chat-mini-scrollbar ${
+                        onDragOver={(e) => {
+                            if (activeTab !== 'pesan' || !hasStartedChat || !application.is_active || isLoading) return;
+                            e.preventDefault();
+                            setIsDraggingFile(true);
+                        }}
+                        onDragLeave={(e) => {
+                            e.preventDefault();
+                            setIsDraggingFile(false);
+                        }}
+                        onDrop={(e) => {
+                            e.preventDefault();
+                            setIsDraggingFile(false);
+                            if (activeTab !== 'pesan' || !hasStartedChat || !application.is_active || isLoading) return;
+                            const file = e.dataTransfer?.files?.[0];
+                            if (file) {
+                                handleAttachFile(file);
+                            }
+                        }}
+                        className={`flex-1 overflow-y-auto chat-mini-scrollbar transition-colors ${
                             isModernTheme && activeTab === 'beranda'
                                 ? 'bg-[#10121a] p-0 space-y-0'
                                 : 'bg-slate-50/70 p-4 sm:p-6 space-y-4'
-                        }`}
+                        } ${isDraggingFile ? 'ring-2 ring-inset ring-primary/50 bg-primary/5' : ''}`}
                     >
                         {/* TAB 1: BERANDA (MODULAR PER-THEME COMPONENT) */}
                         {activeTab === 'beranda' && (
