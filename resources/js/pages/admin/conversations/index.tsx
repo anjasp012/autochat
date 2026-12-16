@@ -265,7 +265,32 @@ export default function ConversationsIndex({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+    const [isDraggingFile, setIsDraggingFile] = useState(false);
     const [lightboxMedia, setLightboxMedia] = useState<{ url: string; type: 'image' | 'video' } | null>(null);
+
+    const handleAttachFile = (file: File) => {
+        const allowedTypes = [
+            'image/png',
+            'image/jpeg',
+            'image/gif',
+            'image/webp',
+            'video/mp4',
+            'video/webm',
+            'video/quicktime',
+            'video/ogg',
+        ];
+        if (!allowedTypes.includes(file.type)) {
+            alert('Format file tidak didukung. Gunakan gambar (PNG, JPG, GIF, WEBP) atau video.');
+            return;
+        }
+        if (file.size > 25 * 1024 * 1024) {
+            alert('Ukuran file maksimal 25 MB. Silakan pilih file yang lebih kecil.');
+            return;
+        }
+        setData('attachment', file);
+        setFilePreviewUrl(URL.createObjectURL(file));
+        setTimeout(() => inputRef.current?.focus(), 50);
+    };
 
     const { data, setData, post, processing, reset } = useForm<{
         message: string;
@@ -1630,7 +1655,28 @@ export default function ConversationsIndex({
                                     </div>
                                 )}
 
-                                <form onSubmit={handleSendReply} className="flex gap-2 items-end">
+                                <form
+                                    onSubmit={handleSendReply}
+                                    onDragOver={(e) => {
+                                        if (!canReply || processing) return;
+                                        e.preventDefault();
+                                        setIsDraggingFile(true);
+                                    }}
+                                    onDragLeave={(e) => {
+                                        e.preventDefault();
+                                        setIsDraggingFile(false);
+                                    }}
+                                    onDrop={(e) => {
+                                        e.preventDefault();
+                                        setIsDraggingFile(false);
+                                        if (!canReply || processing) return;
+                                        const file = e.dataTransfer?.files?.[0];
+                                        if (file) {
+                                            handleAttachFile(file);
+                                        }
+                                    }}
+                                    className={`flex gap-2 items-end rounded-xl transition-colors ${isDraggingFile ? 'ring-2 ring-primary/50 bg-primary/5' : ''}`}
+                                >
                                     <input
                                         ref={fileInputRef}
                                         type="file"
@@ -1639,14 +1685,7 @@ export default function ConversationsIndex({
                                         onChange={(e) => {
                                             const file = e.target.files?.[0];
                                             if (file) {
-                                                if (file.size > 25 * 1024 * 1024) {
-                                                    alert('Ukuran file maksimal 25 MB. Silakan pilih file yang lebih kecil.');
-                                                    e.target.value = '';
-                                                    return;
-                                                }
-                                                setData('attachment', file);
-                                                setFilePreviewUrl(URL.createObjectURL(file));
-                                                setTimeout(() => inputRef.current?.focus(), 50);
+                                                handleAttachFile(file);
                                             }
                                             e.target.value = '';
                                         }}
@@ -1705,6 +1744,21 @@ export default function ConversationsIndex({
                                     <div className="relative flex-1">
                                         <Textarea
                                             ref={inputRef}
+                                            onPaste={(e) => {
+                                                if (!canReply || processing) return;
+                                                const items = e.clipboardData?.items;
+                                                if (!items) return;
+                                                for (let i = 0; i < items.length; i++) {
+                                                    if (items[i].type.startsWith('image/')) {
+                                                        const file = items[i].getAsFile();
+                                                        if (file) {
+                                                            e.preventDefault();
+                                                            handleAttachFile(file);
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                            }}
                                             rows={1}
                                             value={data.message}
                                             onChange={handleMessageInputChange}

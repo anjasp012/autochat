@@ -235,9 +235,35 @@ export default function ChatShow({
     const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
     const [lightboxMedia, setLightboxMedia] = useState<{ url: string; type: 'image' | 'video' } | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [isDraggingFile, setIsDraggingFile] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [isSessionExpired, setIsSessionExpired] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    const handleAttachFile = (file: File) => {
+        const allowedTypes = [
+            'image/png',
+            'image/jpeg',
+            'image/gif',
+            'image/webp',
+            'video/mp4',
+            'video/webm',
+            'video/quicktime',
+            'video/ogg',
+        ];
+        if (!allowedTypes.includes(file.type)) {
+            setErrorMessage('Format file tidak didukung. Gunakan gambar (PNG, JPG, GIF, WEBP) atau video.');
+            return;
+        }
+        if (file.size > 25 * 1024 * 1024) {
+            setErrorMessage('Ukuran file maksimal 25 MB. Silakan pilih file yang lebih kecil.');
+            return;
+        }
+        setSelectedFile(file);
+        setFilePreviewUrl(URL.createObjectURL(file));
+        setErrorMessage(null);
+        setTimeout(() => textareaRef.current?.focus(), 50);
+    };
 
     // Modal konfirmasi tutup percakapan
     const [showCloseConfirm, setShowCloseConfirm] = useState(false);
@@ -1458,7 +1484,25 @@ export default function ChatShow({
                                     e.preventDefault();
                                     handleSendMessage();
                                 }}
-                                className="flex items-center gap-2"
+                                onDragOver={(e) => {
+                                    if (!application.is_active || isLoading) return;
+                                    e.preventDefault();
+                                    setIsDraggingFile(true);
+                                }}
+                                onDragLeave={(e) => {
+                                    e.preventDefault();
+                                    setIsDraggingFile(false);
+                                }}
+                                onDrop={(e) => {
+                                    e.preventDefault();
+                                    setIsDraggingFile(false);
+                                    if (!application.is_active || isLoading) return;
+                                    const file = e.dataTransfer?.files?.[0];
+                                    if (file) {
+                                        handleAttachFile(file);
+                                    }
+                                }}
+                                className={`flex items-center gap-2 rounded-xl transition-colors ${isDraggingFile ? 'ring-2 ring-primary/50 bg-primary/5' : ''}`}
                             >
                                 <input
                                     ref={fileInputRef}
@@ -1468,15 +1512,7 @@ export default function ChatShow({
                                     onChange={(e) => {
                                         const file = e.target.files?.[0];
                                         if (file) {
-                                            if (file.size > 25 * 1024 * 1024) {
-                                                setErrorMessage('Ukuran file maksimal 25 MB. Silakan pilih file yang lebih kecil.');
-                                                e.target.value = '';
-                                                return;
-                                            }
-                                            setSelectedFile(file);
-                                            setFilePreviewUrl(URL.createObjectURL(file));
-                                            setErrorMessage(null);
-                                            setTimeout(() => textareaRef.current?.focus(), 50);
+                                            handleAttachFile(file);
                                         }
                                         e.target.value = '';
                                     }}
@@ -1497,6 +1533,21 @@ export default function ChatShow({
                                     value={input}
                                     disabled={!application.is_active}
                                     onChange={(e) => setInput(e.target.value)}
+                                    onPaste={(e) => {
+                                        if (!application.is_active || isLoading) return;
+                                        const items = e.clipboardData?.items;
+                                        if (!items) return;
+                                        for (let i = 0; i < items.length; i++) {
+                                            if (items[i].type.startsWith('image/')) {
+                                                const file = items[i].getAsFile();
+                                                if (file) {
+                                                    e.preventDefault();
+                                                    handleAttachFile(file);
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }}
                                     onKeyDown={(e) => {
                                         if (e.key === 'Enter') {
                                             e.preventDefault();
