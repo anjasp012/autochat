@@ -198,7 +198,10 @@ export default function ConversationsIndex({
         activeHandledByName ||
         activeConversation?.taken_over_by?.name ||
         null;
-    const isTakenOver = Boolean(activeConversation?.is_taken_over);
+    const [optimisticTakeover, setOptimisticTakeover] = useState<Record<string, boolean>>({});
+    const isTakenOver = activeConversation
+        ? Boolean(optimisticTakeover[activeConversation.uuid] ?? activeConversation.is_taken_over)
+        : false;
     const takenOverUserId = activeConversation?.taken_over_by?.id;
     const isTakenOverByMe = isTakenOver && takenOverUserId === currentUserId;
     const isTakenOverByOther = isTakenOver && Boolean(takenOverUserId) && takenOverUserId !== currentUserId;
@@ -558,18 +561,44 @@ export default function ConversationsIndex({
 
     const handleToggleTakeover = (conv: ConversationItem) => {
         if (conv.ended_reason) return;
-        if (conv.is_taken_over) {
+        const currentlyTakenOver = optimisticTakeover[conv.uuid] ?? conv.is_taken_over;
+        if (currentlyTakenOver) {
             if (conv.taken_over_by?.id && conv.taken_over_by.id !== currentUserId && !isSuperAdmin) {
                 return;
             }
-            router.post(`/conversations/${conv.uuid}/release-takeover`, {}, { preserveScroll: true });
+            setOptimisticTakeover((prev) => ({ ...prev, [conv.uuid]: false }));
+            router.post(
+                `/conversations/${conv.uuid}/release-takeover`,
+                {},
+                {
+                    preserveScroll: true,
+                    only: ['activeConversation', 'conversations', 'counts'],
+                    onFinish: () => {
+                        setOptimisticTakeover((prev) => {
+                            const next = { ...prev };
+                            delete next[conv.uuid];
+                            return next;
+                        });
+                    },
+                }
+            );
         } else {
+            setOptimisticTakeover((prev) => ({ ...prev, [conv.uuid]: true }));
+            focusReplyInput();
             router.post(
                 `/conversations/${conv.uuid}/takeover`,
                 {},
                 {
                     preserveScroll: true,
+                    only: ['activeConversation', 'conversations', 'counts'],
                     onSuccess: () => focusReplyInput(),
+                    onFinish: () => {
+                        setOptimisticTakeover((prev) => {
+                            const next = { ...prev };
+                            delete next[conv.uuid];
+                            return next;
+                        });
+                    },
                 }
             );
         }
@@ -771,8 +800,12 @@ export default function ConversationsIndex({
                     throw new Error(errMsg);
                 }
                 const saved = payload?.message;
-                setLocalMessages((prev) =>
-                    prev.map((m) =>
+                setLocalMessages((prev) => {
+                    const alreadyExists = saved?.id && prev.some((m) => Number(m.id) === Number(saved.id));
+                    if (alreadyExists) {
+                        return prev.filter((m) => m.id !== tempId);
+                    }
+                    return prev.map((m) =>
                         m.id === tempId
                             ? {
                                   ...m,
@@ -784,8 +817,8 @@ export default function ConversationsIndex({
                                   status: 'sent',
                               }
                             : m
-                    )
-                );
+                    );
+                });
             })
             .catch((err: Error) => {
                 setLocalMessages((prev) =>
