@@ -762,6 +762,8 @@ export default function ConversationsIndex({
                 focusReplyInput();
             },
         });
+        setData('message', '');
+        setData('attachment', null);
         focusReplyInput();
     };
 
